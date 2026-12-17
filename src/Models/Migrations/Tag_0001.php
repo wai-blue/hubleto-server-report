@@ -2,30 +2,24 @@
 
 namespace Hubleto\App\External\WaiBlue\ServerReport\Models\Migrations;
 
-class Tag_0001 extends \Hubleto\Framework\Migration
+use Hubleto\Framework\Migration;
+
+class Tag_0001 extends Migration
 {
+
   public function upgradeSchema(): void
   {
-    $this->db->execute("
-      set foreign_key_checks = 0;
-      drop table if exists `servers_tags`;
-      create table `servers_tags` (
-      `id` int(8) primary key auto_increment,
-      `name` varchar(255) ,
-      `color` char(10) ,
-      index `id` (`id`)
-      ) ENGINE = InnoDB;
-      set foreign_key_checks = 1;
-    ");
+    $this->dropTable('servers_tags');
+    $this->createTable('servers_tags', [
+      'id' => 'int(8) primary key auto_increment',
+      'name' => 'varchar(255)',
+      'color' => 'char(10)',
+    ], ['id']);
   }
 
   public function downgradeSchema(): void
   {
-    $this->db->execute("
-      set foreign_key_checks = 0;
-      drop table if exists `servers_tags`;
-      set foreign_key_checks = 1;
-    ");
+    $this->dropTable('servers_tags');
   }
 
   public function upgradeForeignKeys(): void
