@@ -9,6 +9,13 @@ use Hubleto\App\External\WaiBlue\ServerReport\Services\Planner;
  */
 class PlanActivities extends \Hubleto\Erp\Controllers\ApiController
 {
+  public array $parameters = [
+    'idTemplate' => ['type' => 'integer', 'required' => true, 'description' => 'ID of the activity template.'],
+    'idServers' => ['type' => 'string', 'required' => true, 'description' => 'IDs of the servers, separated by commas.'],
+    'dateStart' => ['type' => 'string', 'description' => 'Date of the first activity (Y-m-d).'],
+    'timeStart' => ['type' => 'string', 'description' => 'Time of the activities (H:i).'],
+  ];
+
   public function renderJson(): array
   {
     $idTemplate = $this->router()->urlParamAsInteger('idTemplate');

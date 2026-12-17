@@ -16,6 +16,10 @@ use Hubleto\App\External\WaiBlue\ServerReport\Services\Settings;
  */
 class GetServerOverview extends \Hubleto\Erp\Controllers\ApiController
 {
+  public array $parameters = [
+    'idServer' => ['type' => 'integer', 'required' => true, 'description' => 'ID of the server.'],
+  ];
+
   public function renderJson(): array
   {
     $idServer = $this->router()->urlParamAsInteger('idServer');

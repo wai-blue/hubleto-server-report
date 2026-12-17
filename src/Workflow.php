@@ -2,7 +2,7 @@
 
 namespace Hubleto\App\External\WaiBlue\ServerReport;
 
-class Workflow extends \Hubleto\App\Community\Workflow\Workflow
+class Workflow extends \Hubleto\App\Community\Workflow\Services\Workflow
 {
 
   /**

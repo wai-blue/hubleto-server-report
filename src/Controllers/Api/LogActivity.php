@@ -10,6 +10,13 @@ use Hubleto\App\External\WaiBlue\ServerReport\Models\ServerActivity;
  */
 class LogActivity extends \Hubleto\Erp\Controllers\ApiController
 {
+  public bool $restAccessEnabled = true;
+
+  public array $parameters = [
+    'idServer' => ['type' => 'integer', 'required' => true, 'description' => 'ID of the server.'],
+    'activity' => ['type' => 'string', 'required' => true, 'description' => 'Text of the activity.'],
+  ];
+
   public function renderJson(): array
   {
     $idServer = $this->router()->urlParamAsInteger('idServer');

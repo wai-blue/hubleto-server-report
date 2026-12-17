@@ -11,6 +11,10 @@ use Hubleto\App\External\WaiBlue\ServerReport\Models\ServerActivity;
  */
 class CreateReportFromActivity extends \Hubleto\Erp\Controllers\ApiController
 {
+  public array $parameters = [
+    'idActivity' => ['type' => 'integer', 'required' => true, 'description' => 'ID of the activity.'],
+  ];
+
   public function renderJson(): array
   {
     $idActivity = $this->router()->urlParamAsInteger('idActivity');
