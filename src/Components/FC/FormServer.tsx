@@ -23,7 +23,16 @@ const T = new Translator(parentApp + '/Loader', 'Components/' + componentName);
 const TabDefault = (props: FormServerProps) => {
   const form = React.useContext(FormMetaContext);
   const pdf: string = useRecordField('pdf', '');
+  const TAGS: Array<any> = useRecordField('TAGS', []);
+  const STACK: Array<any> = useRecordField('STACK', []);
+
   const [generating, setGenerating] = React.useState<boolean>(false);
+
+  const changeStackItem = (key: number, values: any) => {
+    let newStack = [...STACK];
+    newStack[key] = {...newStack[key], ...values};
+    form.changeRecord({STACK: newStack});
+  };
 
   const generateReport = () => {
     setGenerating(true);
@@ -57,6 +66,25 @@ const TabDefault = (props: FormServerProps) => {
 
     <div className='flex-dyn gap-2 mt-2'>
       <div className='flex-1'>
+        <Input>
+          <InputTags
+            field='TAGS'
+            value={TAGS}
+            model={parentApp + '/Models/Tag'}
+            targetColumn='id_server'
+            sourceColumn='id_tag'
+            colorColumn='_LOOKUP_COLOR'
+            showSelect={false}
+            showTagButtons={true}
+            editTagsUrl='server-report/tags'
+            onChange={(input: any, value: any) => {
+              form.changeField(input, value);
+            }}
+            onNewTag={(title: string) => {
+              return { id: -1, name: title, color: '#' + Math.floor(Math.random()*16777215).toString(16).padStart(6, '0') }
+            }}
+          ></InputTags>
+        </Input>
         <Input field='name' />
         <Input field='description' />
         <Input field='connection_details' />
@@ -68,30 +96,91 @@ const TabDefault = (props: FormServerProps) => {
         <Input field='note' />
       </div>
       <div className='flex-1'>
-        <h4 className='font-bold mb-1'>{T.translate('Location')}</h4>
+
+        <div className='card card-info'>
+          <div className='card-header'>{T.translate('Current application stack')}</div>
+          <div className='card-body btn-list'>
+            {STACK.map((item: any, key: number) => {
+              return <div className={'btn-list-item flex gap-2 items-start' + (item._toBeDeleted_ ? ' bg-red-100' : '')} key={key}>
+                <div className='w-full flex flex-col gap-2'>
+                  <div className='flex gap-2'>
+                    <input
+                      className='w-full bg-yellow-50 dark:bg-slate-600'
+                      value={item.name ?? ''}
+                      placeholder={T.translate('Application')}
+                      onChange={(e) => changeStackItem(key, {name: e.currentTarget.value})}
+                    />
+                    <input
+                      className='w-40 bg-yellow-50 dark:bg-slate-600'
+                      value={item.version ?? ''}
+                      placeholder={T.translate('Version')}
+                      onChange={(e) => changeStackItem(key, {version: e.currentTarget.value})}
+                    />
+                  </div>
+                  <textarea
+                    className='w-full field-sizing-content bg-yellow-50 dark:bg-slate-600'
+                    value={item.note ?? ''}
+                    placeholder={T.translate('Note')}
+                    onChange={(e) => changeStackItem(key, {note: e.currentTarget.value})}
+                  ></textarea>
+                </div>
+                <div>
+                  <button
+                    className={'btn ' + (item._toBeDeleted_ ? 'btn-primary' : 'btn-danger')}
+                    onClick={() => {
+                      if (item.id == undefined) {
+                        form.changeRecord({STACK: STACK.filter((stackItem: any, stackKey: number) => stackKey !== key)});
+                      } else {
+                        changeStackItem(key, {_toBeDeleted_: !item._toBeDeleted_});
+                      }
+                    }}
+                  >
+                    <span className='icon'><i className={'fas ' + (item._toBeDeleted_ ? 'fa-times' : 'fa-trash-can')}></i></span>
+                  </button>
+                </div>
+              </div>;
+            })}
+            <button
+              className='btn btn-add-outline mt-2'
+              onClick={(e) => {
+                e.preventDefault();
+                form.changeRecord({STACK: [...STACK, {id_server: form.id, name: '', version: '', note: '', is_current: true}]});
+              }}
+            >
+              <span className='icon'><i className='fas fa-plus'></i></span>
+              <span className='text'>{T.translate('Add application')}</span>
+            </button>
+          </div>
+        </div>
+
+
+        <h4 className='font-bold mb-1'>{T.translate('Location and hardware provider')}</h4>
         <Input field='id_datacenter' />
         <Input field='room' />
         <Input field='rack' />
         <Input field='rack_position' />
-        <h4 className='font-bold mt-2 mb-1'>{T.translate('Hardware')}</h4>
         <Input field='id_provider' />
-        <h4 className='font-bold mt-2 mb-1'>{T.translate('Sharing')}</h4>
-        <Input field='shared_with' />
       </div>
     </div>
   </>;
 }
 
-/** TabStack */
+/** TabStack: current applications are edited inline (the same principle as todos in FormTask), history is in the table */
 const TabStack = (props: FormServerProps) => {
   const form = React.useContext(FormMetaContext);
+
   if (form.id <= 0) return <div className='alert alert-info'>{T.translate('Create the server first')}</div>;
-  return <TableStackItems
-    tag={'table_server_stack_item'}
-    parentForm={form}
-    uid={props.uid + '_table_server_stack_item'}
-    idServer={form.id}
-  />;
+
+  return <>
+    <div className='mt-4'>
+      <TableStackItems
+        tag={'table_server_stack_item'}
+        parentForm={form}
+        uid={props.uid + '_table_server_stack_item'}
+        idServer={form.id}
+      />
+    </div>
+  </>;
 }
 
 /** TabHealth */
@@ -118,8 +207,8 @@ const TabCalendar = (props: FormServerProps) => {
   ></CalendarTab>;
 }
 
-/** TabReports */
-const TabReports = (props: FormServerProps) => {
+/** TabReportedActivities */
+const TabReportedActivities = (props: FormServerProps) => {
   const form = React.useContext(FormMetaContext);
   if (form.id <= 0) return <div className='alert alert-info'>{T.translate('Create the server first')}</div>;
   return <TableActivityReports
@@ -137,41 +226,14 @@ const FormServer = (props: FormServerProps) => {
     parentApp={parentApp}
     model={parentApp + '/Models/Server'}
     urlSlug='server-report'
-    endpointParams={{saveRelations: ['TAGS']}}
-    renderTopInputs={(form: FormMeta) => {
-      const TAGS: Array<any> = useRecordField('TAGS', []);
-      return <div className='modal-top-inputs'>
-        <Input field='is_closed' renderOnlyInputField />
-        <Input>
-          <InputTags
-            field='TAGS'
-            value={TAGS}
-            model={parentApp + '/Models/Tag'}
-            targetColumn='id_server'
-            sourceColumn='id_tag'
-            colorColumn='_LOOKUP_COLOR'
-            showSelect={false}
-            showTagButtons={true}
-            editTagsUrl='server-report/tags'
-            onChange={(input: any, value: any) => {
-              form.changeField(input, value);
-            }}
-            onNewTag={(title: string) => {
-              return { id: -1, name: title, color: '#' + Math.floor(Math.random()*16777215).toString(16).padStart(6, '0') }
-            }}
-          ></InputTags>
-        </Input>
-        <Input field='id_owner' renderOnlyInputField />
-        <Input field='id_manager' renderOnlyInputField />
-      </div>
-    }}
+    endpointParams={{saveRelations: ['TAGS', 'STACK']}}
     title={{fields: ['name'], sub: T.translate('Server')}}
     tabs={{
       default: {title: <b>{T.translate('Server')}</b>, content: () => <TabDefault {...props} />},
+      calendar: {title: T.translate('Calendar'), content: () => <TabCalendar {...props} />},
       stack: {title: T.translate('Application stack'), content: () => <TabStack {...props} />},
       health: {title: T.translate('Health history'), content: () => <TabHealth {...props} />},
-      calendar: {title: T.translate('Calendar'), content: () => <TabCalendar {...props} />},
-      reports: {title: T.translate('Reports'), content: () => <TabReports {...props} />},
+      reports: {title: T.translate('Reported activities'), content: () => <TabReportedActivities {...props} />},
     }}
     {...props}
   ></Form>;

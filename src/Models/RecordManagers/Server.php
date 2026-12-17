@@ -83,6 +83,19 @@ class Server extends \Hubleto\Erp\RecordManager
   }
 
   /**
+   * Current applications of the server's stack (history records are not included). Edited in the server form.
+   *
+   * @return HasMany<StackItem, covariant Server>
+   */
+  public function STACK(): HasMany
+  {
+    return $this->hasMany(StackItem::class, 'id_server', 'id')
+      ->where('servers_stack_items.is_current', 1)
+      ->orderBy('servers_stack_items.name')
+    ;
+  }
+
+  /**
    * Prepares the query for reading records.
    *
    * @param mixed $query
