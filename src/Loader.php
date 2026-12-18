@@ -18,6 +18,9 @@ class Loader extends \Hubleto\Erp\App
     parent::init();
 
     $this->getService(Routes::class)->init($this);
+
+    // listener of the trigger of automats (Automat app)
+    $this->getService(\Hubleto\App\Community\Automat\Services\Integrations::class)->addTriggerListener(Automats\Triggers\OnServerStateChange::TRIGGER, Automats\Triggers\OnServerStateChange::class);
   }
 
   /**
@@ -39,6 +42,7 @@ class Loader extends \Hubleto\Erp\App
         Models\Server::class,
         Models\ServerHasTag::class,
         Models\StackItem::class,
+        Models\Threshold::class,
         Models\HealthStatus::class,
         Models\ActivityTemplate::class,
         Models\ServerActivity::class,

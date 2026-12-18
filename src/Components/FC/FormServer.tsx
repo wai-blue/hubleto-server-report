@@ -150,6 +150,107 @@ const TabDetails = (props: FormServerProps) => {
   </>;
 }
 
+/** Metrics sent by the server status script, offered when editing thresholds */
+const thresholdMetrics = [
+  'cpu_percent', 'memory_percent', 'disk_percent', 'load_avg', 'uptime_days', 'ssl_cert_days_left_min',
+  'apt_last_update_days', 'apt_last_upgrade_days', 'apt_upgradable', 'apt_upgradable_security', 'tcp_listening', 'tcp_established',
+];
+
+/** States of a server (HealthStatus::OVERALL_*) */
+const serverStates = (): Array<{value: number, label: string}> => [
+  {value: 1, label: T.translate('OK')},
+  {value: 2, label: T.translate('Warning')},
+  {value: 3, label: T.translate('Critical')},
+  {value: 4, label: T.translate('Down')},
+  {value: 0, label: T.translate('Unknown')},
+];
+
+/** TabThresholds: thresholds of metrics, edited inline (the same principle as todos in FormTask), saved with the server */
+const TabThresholds = (props: FormServerProps) => {
+  const form = React.useContext(FormMetaContext);
+  const THRESHOLDS: Array<any> = useRecordField('THRESHOLDS', []);
+
+  const changeThreshold = (key: number, values: any) => {
+    let newThresholds = [...THRESHOLDS];
+    newThresholds[key] = {...newThresholds[key], ...values};
+    form.changeRecord({THRESHOLDS: newThresholds});
+  };
+
+  const renderStateSelect = (key: number, column: string, value: any) => <select
+    className='dark:bg-slate-600'
+    value={value ?? ''}
+    onChange={(e) => changeThreshold(key, {[column]: parseInt(e.currentTarget.value)})}
+  >
+    {serverStates().map((state) => <option key={state.value} value={state.value}>{state.label}</option>)}
+  </select>;
+
+  return <div className='mt-2'>
+    <div className='alert alert-info mb-2'>
+      {T.translate('When the server status script sends a value below the minimum or above the maximum, the state of the server is raised to the selected state. Empty minimum or maximum = no limit. Thresholds are saved together with the server.')}
+    </div>
+    <datalist id={props.uid + '_threshold_metrics'}>
+      {thresholdMetrics.map((metric) => <option key={metric} value={metric} />)}
+    </datalist>
+    <div className='btn-list'>
+      {THRESHOLDS.map((item: any, key: number) => {
+        return <div className={'btn-list-item flex gap-2 items-center flex-wrap' + (item._toBeDeleted_ ? ' bg-red-100' : '')} key={key}>
+          <input
+            className='w-56 dark:bg-slate-600'
+            list={props.uid + '_threshold_metrics'}
+            value={item.metric ?? ''}
+            placeholder={T.translate('Metric')}
+            onChange={(e) => changeThreshold(key, {metric: e.currentTarget.value})}
+          />
+          <div className='flex gap-1 items-center'>
+            <input
+              type='number'
+              className='w-24 dark:bg-slate-600'
+              value={item.min_value ?? ''}
+              placeholder={T.translate('Minimum')}
+              onChange={(e) => changeThreshold(key, {min_value: e.currentTarget.value === '' ? null : e.currentTarget.value})}
+            />
+            <span className='text-sm text-gray-500'>{T.translate('below')}:</span>
+            {renderStateSelect(key, 'overall_below_min', item.overall_below_min)}
+          </div>
+          <div className='flex gap-1 items-center'>
+            <input
+              type='number'
+              className='w-24 dark:bg-slate-600'
+              value={item.max_value ?? ''}
+              placeholder={T.translate('Maximum')}
+              onChange={(e) => changeThreshold(key, {max_value: e.currentTarget.value === '' ? null : e.currentTarget.value})}
+            />
+            <span className='text-sm text-gray-500'>{T.translate('above')}:</span>
+            {renderStateSelect(key, 'overall_above_max', item.overall_above_max)}
+          </div>
+          <button
+            className={'btn ml-auto ' + (item._toBeDeleted_ ? 'btn-primary' : 'btn-danger')}
+            onClick={() => {
+              if (item.id == undefined) {
+                form.changeRecord({THRESHOLDS: THRESHOLDS.filter((threshold: any, thresholdKey: number) => thresholdKey !== key)});
+              } else {
+                changeThreshold(key, {_toBeDeleted_: !item._toBeDeleted_});
+              }
+            }}
+          >
+            <span className='icon'><i className={'fas ' + (item._toBeDeleted_ ? 'fa-times' : 'fa-trash-can')}></i></span>
+          </button>
+        </div>;
+      })}
+      <button
+        className='btn btn-add-outline mt-2'
+        onClick={(e) => {
+          e.preventDefault();
+          form.changeRecord({THRESHOLDS: [...THRESHOLDS, {id_server: form.id, metric: '', min_value: null, max_value: null, overall_below_min: 2, overall_above_max: 3}]});
+        }}
+      >
+        <span className='icon'><i className='fas fa-plus'></i></span>
+        <span className='text'>{T.translate('Add threshold')}</span>
+      </button>
+    </div>
+  </div>;
+}
+
 /** TabStack: all records of the application stack, including history */
 const TabStack = (props: FormServerProps) => {
   const form = React.useContext(FormMetaContext);
@@ -325,7 +426,7 @@ const FormServer = (props: FormServerProps) => {
     parentApp={parentApp}
     model={parentApp + '/Models/Server'}
     urlSlug='server-report/servers'
-    endpointParams={{saveRelations: ['TAGS', 'STACK']}}
+    endpointParams={{saveRelations: ['TAGS', 'STACK', 'THRESHOLDS']}}
     title={{fields: ['name'], sub: T.translate('Server')}}
     tabs={{
       default: {title: <b>{T.translate('Server')}</b>, content: () => <TabDefault {...props} />},
@@ -333,6 +434,7 @@ const FormServer = (props: FormServerProps) => {
       calendar: {title: T.translate('Calendar'), content: () => <TabCalendar {...props} />},
       stack: {title: T.translate('Stack'), content: () => <TabStack {...props} />},
       health: {title: T.translate('Health'), content: () => <TabHealth {...props} />},
+      thresholds: {title: T.translate('Thresholds'), content: () => <TabThresholds {...props} />},
       reports: {title: T.translate('Reports'), content: () => <TabReportedActivities {...props} />},
       monthlyOverviews: {title: T.translate('Monthly overviews'), content: () => <TabMonthlyOverviews {...props} />},
       serverStatusScript: {title: T.translate('Server status script'), content: () => <TabServerStatusScript {...props} />},

@@ -3,6 +3,7 @@
 namespace Hubleto\App\External\WaiBlue\ServerReport\Models;
 
 use Hubleto\App\Community\Auth\Models\User;
+use Hubleto\App\External\WaiBlue\ServerReport\Automats\Triggers\OnServerStateChange;
 use Hubleto\App\External\WaiBlue\ServerReport\Services\Health;
 use Hubleto\Framework\Db\Column\DateTime;
 use Hubleto\Framework\Db\Column\Integer;
@@ -156,6 +157,39 @@ class HealthStatus extends \Hubleto\Erp\Model
     if (trim((string) ($record['datetime_checked'] ?? '')) === '') $record['datetime_checked'] = date('Y-m-d H:i:s');
     if ((int) ($record['id_checked_by'] ?? 0) <= 0) $record['id_checked_by'] = $this->authProvider()->getUserId();
     return $record;
+  }
+
+  /**
+   * Fires the event `onServerStateChange` (trigger of automats) if the new health check changed the state of the server,
+   * i.e. the overall status of its latest health check. A server without health checks has the state Unknown.
+   *
+   * @param array $savedRecord
+   *
+   * @return array
+   */
+  public function onAfterCreate(array $savedRecord): array
+  {
+    $savedRecord = parent::onAfterCreate($savedRecord);
+
+    $idServer = (int) ($savedRecord['id_server'] ?? 0);
+    if ($idServer <= 0) return $savedRecord;
+
+    $latestQuery = fn() => $this->record
+      ->where($this->table . '.id_server', $idServer)
+      ->orderBy($this->table . '.datetime_checked', 'desc')
+      ->orderBy($this->table . '.id', 'desc')
+    ;
+
+    $previous = $latestQuery()->where($this->table . '.id', '<>', (int) $savedRecord['id'])->first();
+    $latest = $latestQuery()->first();
+    if (!$latest) return $savedRecord;
+
+    $previousOverall = $previous ? (int) $previous->overall : self::OVERALL_UNKNOWN;
+    if ((int) $latest->overall !== $previousOverall) {
+      $this->eventManager()->fire(OnServerStateChange::TRIGGER, [$latest->toArray(), $previousOverall]);
+    }
+
+    return $savedRecord;
   }
 
 }

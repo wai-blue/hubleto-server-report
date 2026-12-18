@@ -135,19 +135,18 @@ const ServerOverview = (props: ServerOverviewProps) => {
       <table className='table-default dense'>
         {Object.keys(details).map((key: string) => {
           const value = details[key];
-          let formattedName = null;
+          let formattedName = key;
           let formattedValue = null;
+
           if (key.endsWith('_percent')) {
             const color = value >= 90 ? '#dc2626' : (value >= 75 ? '#ea580c' : '#16a34a');
-            formattedName = key.replace(/_percent$/, '').replace(/_/g, ' ');
-            formattedValue = <>
+            formattedValue = <div className='flex gap-2'>
               {value} %
               <div style={{background: '#e5e7eb', borderRadius: '3px', height: '8px'}}>
                 <div style={{background: color, width: Math.min(value, 100) + '%', height: '8px', borderRadius: '3px'}}></div>
               </div>
-            </>;
+            </div>;
           } else {
-            formattedName = key.replace(/_/g, ' ');
             formattedValue = value;
           }
 

@@ -6,6 +6,7 @@ use Hubleto\App\External\WaiBlue\ServerReport\Models\HealthStatus;
 use Hubleto\App\External\WaiBlue\ServerReport\Models\Server;
 use Hubleto\App\External\WaiBlue\ServerReport\Models\StackItem;
 use Hubleto\App\External\WaiBlue\ServerReport\Services\Health;
+use Hubleto\App\External\WaiBlue\ServerReport\Services\Thresholds;
 use Hubleto\Framework\Exceptions\GeneralException;
 
 /**
@@ -44,10 +45,11 @@ class ServerStatus extends \Hubleto\Erp\Controllers\ApiController
 
   /**
    * Validates the parameters, stores the health status and updates the application stack in one transaction.
+   * The overall status is raised by the thresholds of the server which the status details exceed (see Services\Thresholds).
    *
    * @throws GeneralException If a parameter is not valid or the server is not found.
    *
-   * @return array{status: string, idHealthStatus: int, stackChanges: array<int, string>}
+   * @return array{status: string, idHealthStatus: int, overall: int, exceededThresholds: array<int, string>, stackChanges: array<int, string>}
    */
   public function response(): array
   {
@@ -88,10 +90,19 @@ class ServerStatus extends \Hubleto\Erp\Controllers\ApiController
     }
     $idServer = (int) $server->id;
 
+    /** @var Thresholds $thresholds */
+    $thresholds = $this->getService(Thresholds::class);
+    $checked = $thresholds->check($idServer, $status, $overall);
+    $overall = $checked['overall'];
+    if (!empty($checked['exceeded'])) {
+      $note = trim($note . "\n" . $this->translate('Exceeded thresholds') . ":\n" . implode("\n", $checked['exceeded']));
+    }
+    $exceededThresholds = $checked['exceeded'];
+
     /** @var HealthStatus $mHealthStatus */
     $mHealthStatus = $this->getModel(HealthStatus::class);
 
-    return $mHealthStatus->record->getConnection()->transaction(function () use ($mHealthStatus, $idServer, $overall, $status, $note, $applicationStack) {
+    return $mHealthStatus->record->getConnection()->transaction(function () use ($mHealthStatus, $idServer, $overall, $status, $note, $applicationStack, $exceededThresholds) {
       $healthStatus = $mHealthStatus->record->recordCreate([
         'id_server' => $idServer,
         'datetime_checked' => date('Y-m-d H:i:s'),
@@ -104,6 +115,8 @@ class ServerStatus extends \Hubleto\Erp\Controllers\ApiController
       return [
         'status' => 'success',
         'idHealthStatus' => (int) $healthStatus['id'],
+        'overall' => $overall,
+        'exceededThresholds' => $exceededThresholds,
         'stackChanges' => $this->updateApplicationStack($idServer, $applicationStack),
       ];
     });

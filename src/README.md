@@ -35,6 +35,7 @@ starts with `drop table if exists` (as in the community apps) and would delete t
 | Server tags | `server-report/tags` (also in Settings) |
 | Application stack (with history) | `server-report/stack` and the tab "Application stack" of a server |
 | Health history | `server-report/health` and the tab "Health history" of a server |
+| Thresholds of metrics | tab "Thresholds" of a server - `Models/Threshold.php`, `Services/Thresholds.php` |
 | Typical activities (templates) | `server-report/activity-templates` |
 | Planner (plan typical activities on servers) | `server-report/planner` |
 | Planned activities / calendar | `server-report/activities`, calendar `servers`, tab "Calendar" of a server |
@@ -58,6 +59,12 @@ All tables have the prefix `servers`: `servers`, `servers_providers`, `servers_d
   parse them as numbers and ignore empty values.
 * **Application stack** is append-only history: a new *current* record of an application on a server turns the older
   records of that application into history. The table shows only current records by default (filter "Show").
+* **Thresholds:** each server can have thresholds of metrics sent by the server status script (keys of the status
+  details, e.g. `cpu_percent`). When a value is below the minimum or above the maximum, `ServerStatus` raises the
+  overall status to the configured state (never lowers it) and lists the exceeded thresholds in the note of the health check.
+* **Automat trigger `onServerStateChange`:** fired when a new health check changes the state of a server (overall status
+  of its latest health check; no health check = Unknown). Registered in `Integrations/Automat.php`, with an example
+  emailing administrators when a server becomes Critical or Down.
 * **Secrets:** connection details and stack configuration are rejected when they look like they contain a password
   (e.g. `password: x`, `token=...`, a private key, `user:pass@host`). This is a heuristic and can be disabled in the
   settings. It does not replace a secret manager.

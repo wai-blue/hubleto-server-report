@@ -43,6 +43,7 @@ class Server extends \Hubleto\Erp\Model
     'TAGS' => [ self::HAS_MANY, ServerHasTag::class, 'id_server', 'id' ],
     'ACTIVITIES' => [ self::HAS_MANY, ServerActivity::class, 'id_server', 'id' ],
     'STACK' => [ self::HAS_MANY, StackItem::class, 'id_server', 'id' ],
+    'THRESHOLDS' => [ self::HAS_MANY, Threshold::class, 'id_server', 'id' ],
   ];
 
   /**

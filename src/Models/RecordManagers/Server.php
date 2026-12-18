@@ -96,6 +96,16 @@ class Server extends \Hubleto\Erp\RecordManager
   }
 
   /**
+   * Thresholds of metrics of the server. Edited in the server form.
+   *
+   * @return HasMany<Threshold, covariant Server>
+   */
+  public function THRESHOLDS(): HasMany
+  {
+    return $this->hasMany(Threshold::class, 'id_server', 'id')->orderBy('servers_thresholds.metric');
+  }
+
+  /**
    * Prepares the query for reading records.
    *
    * @param mixed $query
