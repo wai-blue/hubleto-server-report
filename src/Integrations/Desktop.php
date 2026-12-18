@@ -54,17 +54,13 @@ class Desktop extends \Hubleto\Erp\Core
       ' . $this->app->secondSidebarTitle() . '
       <div class="app-sidebar-buttons">
         ' . $this->app->secondSidebarButton('server-report/servers', 'fas fa-server', 'Servers', $counter->criticalServers()) . '
-        ' . $this->app->secondSidebarButton('server-report/board/health-overview', 'fas fa-heart-pulse', 'Dashboard') . '
-        ' . $this->app->secondSidebarButton('server-report/board/health-detail', 'fas fa-gauge-high', 'Detailed dashboard') . '
+        ' . $this->app->secondSidebarButton('server-report/board/health-detail', 'fas fa-gauge-high', 'Overview') . '
         ' . $this->app->secondSidebarButton('server-report/planner', 'fas fa-calendar-check', 'Planner') . '
-        ' . $this->app->secondSidebarButton('server-report/activities', 'fas fa-list-check', 'Planned activities', $counter->overdueActivities()) . '
-        ' . $this->app->secondSidebarButton('server-report/reports', 'fas fa-file-lines', 'Activity reports') . '
+        ' . $this->app->secondSidebarButton('server-report/activities', 'fas fa-list-check', 'Plan', $counter->overdueActivities()) . '
+        ' . $this->app->secondSidebarButton('server-report/reports', 'fas fa-file-lines', 'Reports') . '
         ' . $this->app->secondSidebarButton('calendar?show=server-report', 'fas fa-calendar-days', 'Calendar') . '
-        ' . $this->app->secondSidebarButton('server-report/health', 'fas fa-notes-medical', 'Health history') . '
-        ' . $this->app->secondSidebarButton('server-report/stack', 'fas fa-layer-group', 'Application stack') . '
-        ' . $this->app->secondSidebarButton('server-report/providers', 'fas fa-truck-field', 'Hardware providers') . '
-        ' . $this->app->secondSidebarButton('server-report/datacenters', 'fas fa-building', 'Datacenters') . '
-        ' . $this->app->secondSidebarButton('server-report/activity-templates', 'fas fa-clipboard-list', 'Typical activities') . '
+        ' . $this->app->secondSidebarButton('server-report/health', 'fas fa-notes-medical', 'Health') . '
+        ' . $this->app->secondSidebarButton('server-report/stack', 'fas fa-layer-group', 'Stack') . '
         ' . $this->app->secondSidebarButton('server-report/settings', 'fas fa-cog', 'Settings') . '
       </div>
     ';
