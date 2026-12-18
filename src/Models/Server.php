@@ -27,8 +27,8 @@ class Server extends \Hubleto\Erp\Model
   public string $table = 'servers';
   public string $recordManagerClass = RecordManagers\Server::class;
   public ?string $lookupSqlValue = '{%TABLE%}.name';
-  public ?string $lookupUrlAdd = 'server-report/add';
-  public ?string $lookupUrlDetail = 'server-report/{%ID%}';
+  public ?string $lookupUrlAdd = 'server-report/servers/add';
+  public ?string $lookupUrlDetail = 'server-report/servers/{%ID%}';
 
   public array $relations = [
     'OWNER' => [ self::BELONGS_TO, User::class, 'id_owner', 'id' ],

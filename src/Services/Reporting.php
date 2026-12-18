@@ -16,15 +16,19 @@ class Reporting extends \Hubleto\Erp\Core
 
   /**
    * Variables for the Twig template of the server report.
+   * With a year and a month, activities and health history are of that month (monthly overview),
+   * otherwise of the last `reportDays` days (see Settings).
    *
    * @param int $idServer
+   * @param int $year Year of the monthly overview. 0 = last `reportDays` days.
+   * @param int $month Month of the monthly overview (1 - 12). 0 = last `reportDays` days.
    *
    * @return array
    *
    * @throws \Exception
    *
    */
-  public function buildServerReportVars(int $idServer): array
+  public function buildServerReportVars(int $idServer, int $year = 0, int $month = 0): array
   {
     /** @var Server $mServer */
     $mServer = $this->getModel(Server::class);
@@ -41,14 +45,25 @@ class Reporting extends \Hubleto\Erp\Core
 
     $vars = $server->toArray();
 
-    /** @var Settings $settings */
-    $settings = $this->getService(Settings::class);
-    $days = max(1, $settings->getInt('reportDays'));
-    $since = date('Y-m-d', strtotime('-' . $days . ' days'));
+    $isMonthly = $year > 0 && $month >= 1 && $month <= 12;
+    if ($isMonthly) {
+      $since = sprintf('%04d-%02d-01', $year, $month);
+      $until = date('Y-m-t', strtotime($since));
+      $days = (int) date('t', strtotime($since));
+    } else {
+      /** @var Settings $settings */
+      $settings = $this->getService(Settings::class);
+      $days = max(1, $settings->getInt('reportDays'));
+      $since = date('Y-m-d', strtotime('-' . $days . ' days'));
+      $until = date('Y-m-d');
+    }
 
     $vars['generated_at'] = date('Y-m-d H:i:s');
     $vars['period_days'] = $days;
     $vars['period_from'] = $since;
+    $vars['period_to'] = $until;
+    $vars['period_year'] = $isMonthly ? $year : 0;
+    $vars['period_month'] = $isMonthly ? $month : 0;
 
     $vars['owner_name'] = $this->userName($vars['OWNER'] ?? null);
     $vars['manager_name'] = $this->userName($vars['MANAGER'] ?? null);
@@ -76,11 +91,16 @@ class Reporting extends \Hubleto\Erp\Core
 
     /** @var Health $health */
     $health = $this->getService(Health::class);
-    $latest = $health->getLatestForServers([$idServer])[$idServer] ?? null;
-    $vars['health'] = $latest ? $this->formatHealth($latest, $health) : null;
-    $vars['health_history'] = $this->healthHistory($idServer, $health, 10);
+    $vars['health_history'] = $this->healthHistory($idServer, $health, 10, $since, $until);
+    if ($isMonthly) {
+      // monthly overview: the last health check of the month
+      $vars['health'] = $vars['health_history'][0] ?? null;
+    } else {
+      $latest = $health->getLatestForServers([$idServer])[$idServer] ?? null;
+      $vars['health'] = $latest ? $this->formatHealth($latest, $health) : null;
+    }
     $vars['stack'] = $this->currentStack($idServer, $health);
-    $vars['activities'] = $this->activitiesSince($idServer, $since);
+    $vars['activities'] = $this->activitiesInPeriod($idServer, $since, $until);
 
     return $vars;
   }
@@ -107,12 +127,25 @@ class Reporting extends \Hubleto\Erp\Core
     ];
   }
 
-  private function healthHistory(int $idServer, Health $health, int $limit): array
+  /**
+   * Latest health checks of the server in the period.
+   *
+   * @param int $idServer
+   * @param Health $health
+   * @param int $limit
+   * @param string $since Y-m-d
+   * @param string $until Y-m-d, including the whole day
+   *
+   * @return array
+   */
+  private function healthHistory(int $idServer, Health $health, int $limit, string $since, string $until): array
   {
     /** @var HealthStatus $mHealth */
     $mHealth = $this->getModel(HealthStatus::class);
     $rows = $mHealth->record
       ->where($mHealth->table . '.id_server', $idServer)
+      ->where($mHealth->table . '.datetime_checked', '>=', $since . ' 00:00:00')
+      ->where($mHealth->table . '.datetime_checked', '<=', $until . ' 23:59:59')
       ->orderBy($mHealth->table . '.datetime_checked', 'desc')
       ->orderBy($mHealth->table . '.id', 'desc')
       ->limit($limit)
@@ -144,21 +177,23 @@ class Reporting extends \Hubleto\Erp\Core
   }
 
   /**
-   * Activities performed since the given date: reports, and completed activities that have no report yet.
+   * Activities performed in the period: reports, and completed activities that have no report yet.
    *
    * @param int $idServer
    * @param string $since Y-m-d
+   * @param string $until Y-m-d
    *
    * @return array
    *
    */
-  private function activitiesSince(int $idServer, string $since): array
+  private function activitiesInPeriod(int $idServer, string $since, string $until): array
   {
     /** @var ActivityReport $mReport */
     $mReport = $this->getModel(ActivityReport::class);
     $reports = $mReport->record
       ->where($mReport->table . '.id_server', $idServer)
       ->where($mReport->table . '.activity_date', '>=', $since)
+      ->where($mReport->table . '.activity_date', '<=', $until)
       ->orderBy($mReport->table . '.activity_date', 'desc')
       ->limit(300)
       ->get()?->toArray() ?? [];
@@ -186,6 +221,7 @@ class Reporting extends \Hubleto\Erp\Core
       ->where($mActivity->table . '.id_server', $idServer)
       ->where($mActivity->table . '.completed', 1)
       ->where($mActivity->table . '.date_start', '>=', $since)
+      ->where($mActivity->table . '.date_start', '<=', $until)
       ->get()?->toArray() ?? [];
 
     foreach ($completed as $activity) {

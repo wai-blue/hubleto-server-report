@@ -19,7 +19,7 @@ const TableServers = (props: TableServersProps) => {
     parentApp={parentApp}
     model={parentApp + '/Models/Server'}
     endpointParams={{idCustomer: props.idCustomer, idDatacenter: props.idDatacenter, idProvider: props.idProvider}}
-    baseUrlSlug='server-report'
+    baseUrlSlug='server-report/servers'
     formModalProps={{type: 'right wide'}}
     formDefaultValues={{id_customer: props.idCustomer, id_datacenter: props.idDatacenter, id_provider: props.idProvider}}
     getRowClassName={(table: TableMeta, rowData: any): string => {

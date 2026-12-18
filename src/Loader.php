@@ -85,7 +85,7 @@ class Loader extends \Hubleto\Erp\App
       $results[] = [
         'id' => $item['id'],
         'label' => $item['name'],
-        'url' => 'server-report/' . $item['id'],
+        'url' => 'server-report/servers/' . $item['id'],
         'description' => $this->translate('Server'),
       ];
     }

@@ -34,7 +34,7 @@ class Desktop extends \Hubleto\Erp\Core
   {
     return [
       ['url' => 'server-report/board/health-overview', 'title' => $this->app->translate('Servers: dashboard'), 'icon' => 'fas fa-heart-pulse'],
-      ['url' => 'server-report', 'title' => $this->app->translate('Servers'), 'icon' => 'fas fa-server'],
+      ['url' => 'server-report/servers', 'title' => $this->app->translate('Servers'), 'icon' => 'fas fa-server'],
       ['url' => 'server-report/planner', 'title' => $this->app->translate('Server activity planner'), 'icon' => 'fas fa-calendar-check'],
       ['url' => 'server-report/reports', 'title' => $this->app->translate('Server activity reports'), 'icon' => 'fas fa-file-lines'],
     ];
@@ -53,9 +53,9 @@ class Desktop extends \Hubleto\Erp\Core
     return '
       ' . $this->app->secondSidebarTitle() . '
       <div class="app-sidebar-buttons">
+        ' . $this->app->secondSidebarButton('server-report/servers', 'fas fa-server', 'Servers', $counter->criticalServers()) . '
         ' . $this->app->secondSidebarButton('server-report/board/health-overview', 'fas fa-heart-pulse', 'Dashboard') . '
         ' . $this->app->secondSidebarButton('server-report/board/health-detail', 'fas fa-gauge-high', 'Detailed dashboard') . '
-        ' . $this->app->secondSidebarButton('server-report', 'fas fa-server', 'Servers', $counter->criticalServers()) . '
         ' . $this->app->secondSidebarButton('server-report/planner', 'fas fa-calendar-check', 'Planner') . '
         ' . $this->app->secondSidebarButton('server-report/activities', 'fas fa-list-check', 'Planned activities', $counter->overdueActivities()) . '
         ' . $this->app->secondSidebarButton('server-report/reports', 'fas fa-file-lines', 'Activity reports') . '
@@ -96,7 +96,7 @@ class Desktop extends \Hubleto\Erp\Core
     $stale = $counter->staleServers();
     $overdue = $counter->overdueActivities();
 
-    $criticalUrl = $this->env()->projectUrl . '/server-report?filters%5BfServerHealth%5D%5B0%5D=' . HealthStatus::OVERALL_CRITICAL
+    $criticalUrl = $this->env()->projectUrl . '/server-report/servers?filters%5BfServerHealth%5D%5B0%5D=' . HealthStatus::OVERALL_CRITICAL
       . '&filters%5BfServerHealth%5D%5B1%5D=' . HealthStatus::OVERALL_DOWN . '&filters%5BfServerClosed%5D%5B0%5D=0';
 
     return

@@ -21,7 +21,7 @@ class Routes extends \Hubleto\Erp\Core
   {
     $this->app = $app;
 
-    $this->router()->crud('server-report', Controllers\Servers::class);
+    $this->router()->crud('server-report/servers', Controllers\Servers::class);
     $this->router()->crud('server-report/providers', Controllers\Providers::class);
     $this->router()->crud('server-report/datacenters', Controllers\Datacenters::class);
     $this->router()->crud('server-report/tags', Controllers\Tags::class);
@@ -33,6 +33,7 @@ class Routes extends \Hubleto\Erp\Core
     $this->router()->crud('server-report/reports', Controllers\ActivityReports::class);
 
     $this->router()->get([
+      '/^server-report\/?$/' => Controllers\Home::class,
       '/^server-report\/settings\/?$/' => Controllers\Settings::class,
       '/^server-report\/planner\/?$/' => Controllers\Planner::class,
 
@@ -40,7 +41,7 @@ class Routes extends \Hubleto\Erp\Core
       '/^server-report\/board\/health-detail\/?$/' => Controllers\Boards\HealthDetail::class,
 
       '/^server-report\/api\/get-server-overview\/?$/' => Controllers\Api\GetServerOverview::class,
-      '/^server-report\/api\/generate-report\/?$/' => Controllers\Api\GenerateReport::class,
+      '/^server-report\/api\/generate-monthly-overview\/?$/' => Controllers\Api\GenerateMonthlyOverview::class,
       '/^server-report\/api\/get-planner-data\/?$/' => Controllers\Api\GetPlannerData::class,
       '/^server-report\/api\/plan-activities\/?$/' => Controllers\Api\PlanActivities::class,
       '/^server-report\/api\/log-activity\/?$/' => Controllers\Api\LogActivity::class,

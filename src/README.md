@@ -28,7 +28,8 @@ starts with `drop table if exists` (as in the community apps) and would delete t
 
 | Area | Where |
 |---|---|
-| Servers (main model) | `server-report` - `Models/Server.php`, `Components/FC/TableServers.tsx`, `FormServer.tsx` |
+| Home (square buttons) | `server-report` - `Controllers/Home.php`, `Views/Home.twig` |
+| Servers (main model) | `server-report/servers` - `Models/Server.php`, `Components/FC/TableServers.tsx`, `FormServer.tsx` |
 | Hardware providers | `server-report/providers` |
 | Datacenters | `server-report/datacenters` |
 | Server tags | `server-report/tags` (also in Settings) |
@@ -66,11 +67,12 @@ All tables have the prefix `servers`: `servers`, `servers_providers`, `servers_d
   activity is changed or deleted. When an activity is completed, a draft of its report is created (setting).
 * **Recurrence:** typical activities are expanded to recurrence dates server-side from the chosen start date, in the format
   used by the Calendar app.
-* **PDF report:** `server-report/api/generate-report` uses `Documents\Generator` with the template whose `used_for` is
-  `servers-server-report` (created during installation from `DefaultTemplates/ServerReport.twig`). The report contains details
-  of the server, the time of generation, the current health with its history, the application stack and activities of
-  the last N days (setting, 90 by default). You can edit the template in the Documents app or select another template in
-  the server (`id_template`).
+* **Monthly overview (PDF):** `server-report/api/generate-monthly-overview` (tab *Monthly overviews* of the server) uses
+  `Documents\Generator` with the template whose `used_for` is `servers-server-report` (created during installation from
+  `DefaultTemplates/ServerReport.twig`). The overview contains details of the server, the time of generation, the current
+  health with its history in the month, the application stack and activities of the month. Each overview is a new version
+  of the server's document, listed in the tab. The preview of the template in the Documents app shows the last N days
+  (setting, 90 by default). You can edit the template in the Documents app or select another template in the server (`id_template`).
 * **Dashboards:** *Dashboard* shows the overall health of servers managed by a user, *Detailed dashboard* adds metrics and
   activities of the last X days (setting, 14 by default). As panels of the Dashboards app both accept the options
   `userEmail` (empty = the current user) and, for the detailed one, `days`.
@@ -80,7 +82,7 @@ All tables have the prefix `servers`: `servers`, `servers_providers`, `servers_d
 * Services (`Hubleto\App\External\WaiBlue\ServerReport\Services`): `Health` (labels, colors, latest status of servers), `Counter`,
   `Planner` (`plan()`, `expandDates()`, `nextOccurrence()`), `Overview`, `Reporting`, `Settings`, `DefaultData`, `SecretGuard`.
 * API endpoints (all return JSON with `status`): `server-report/api/get-server-overview?idServer=`,
-  `server-report/api/generate-report?idServer=`, `server-report/api/get-planner-data`,
+  `server-report/api/generate-monthly-overview?idServer=&year=&month=`, `server-report/api/get-planner-data`,
   `server-report/api/plan-activities?idTemplate=&idServers=1,2&dateStart=YYYY-MM-DD&timeStart=HH:MM`,
   `server-report/api/log-activity?idServer=&activity=`, `server-report/api/create-report-from-activity?idActivity=`.
 * Calendar key: `servers`. Workflow group: `servers`. Form tab "Servers" is added to the form of a customer.

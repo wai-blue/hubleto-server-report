@@ -11,7 +11,7 @@
 </style>
 
 <h1>{{ name }}</h1>
-<div class="muted">Server report &middot; generated {{ generated_at }}</div>
+<div class="muted">{% if period_month %}Monthly overview {{ period_from|date('F Y') }}{% else %}Server report{% endif %} &middot; generated {{ generated_at }}</div>
 
 <h2>Server details</h2>
 <table>
@@ -47,7 +47,7 @@
   <tr><td class="label">Invoicing</td><td>{{ provider_invoicing|default('-') }}{% if provider_invoicing_address %}<br/>{{ provider_invoicing_address|nl2br }}{% endif %}</td></tr>
 </table>
 
-<h2>Current health</h2>
+<h2>{% if period_month %}Last health check in the month{% else %}Current health{% endif %}</h2>
 {% if health %}
   <p>
     <span class="badge" style="background: {{ health.color }};">{{ health.label }}</span>
@@ -64,7 +64,7 @@
   {% if health.note %}<p>{{ health.note|nl2br }}</p>{% endif %}
 
   {% if health_history|length > 1 %}
-    <p class="muted" style="margin-top: 10px;">Latest health checks</p>
+    <p class="muted" style="margin-top: 10px;">Latest health checks from {{ period_from }} to {{ period_to }}</p>
     <table>
       <tr><th>Checked at</th><th>Status</th><th>Checked by</th></tr>
       {% for h in health_history %}
@@ -73,7 +73,7 @@
     </table>
   {% endif %}
 {% else %}
-  <p>No health check has been recorded for this server.</p>
+  <p>{% if period_month %}No health check was recorded in this month.{% else %}No health check has been recorded for this server.{% endif %}</p>
 {% endif %}
 
 <h2>Application stack</h2>
@@ -88,7 +88,7 @@
   <p>No applications recorded.</p>
 {% endif %}
 
-<h2>Activities performed in the last {{ period_days }} days (since {{ period_from }})</h2>
+<h2>Activities performed from {{ period_from }} to {{ period_to }}</h2>
 {% if activities|length > 0 %}
   <table>
     <tr><th style="width: 12%;">Date</th><th style="width: 22%;">Activity</th><th style="width: 12%;">Worked by</th><th>Steps, result and follow-up</th></tr>

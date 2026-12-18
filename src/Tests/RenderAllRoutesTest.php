@@ -18,7 +18,7 @@ final class RenderAllRoutesTest extends \Hubleto\Erp\TestCase
 
   public function testCrudRouteForModel(): void
   {
-    $this->_testCrudRouteForModel(Server::class, 'server-report');
+    $this->_testCrudRouteForModel(Server::class, 'server-report/servers');
     $this->_testCrudRouteForModel(Provider::class, 'server-report/providers');
     $this->_testCrudRouteForModel(Datacenter::class, 'server-report/datacenters');
     $this->_testCrudRouteForModel(Tag::class, 'server-report/tags');
@@ -32,6 +32,8 @@ final class RenderAllRoutesTest extends \Hubleto\Erp\TestCase
 
   public function testPages(): void
   {
+    $this->_testRouteContainsAppMainTitle('server-report');
+    $this->_testRouteDoesNotContainError('server-report');
     $this->_testRouteContainsAppMainTitle('server-report/planner');
     $this->_testRouteDoesNotContainError('server-report/planner');
     $this->_testRouteContainsAppMainTitle('server-report/settings');
@@ -44,7 +46,7 @@ final class RenderAllRoutesTest extends \Hubleto\Erp\TestCase
   {
     $this->_testApiRouteReturnsJson('server-report/api/get-server-overview', ['idServer' => 1]);
     $this->_testApiRouteReturnsJson('server-report/api/get-planner-data');
-    $this->_testApiRouteReturnsJson('server-report/api/generate-report', ['idServer' => 1]);
+    $this->_testApiRouteReturnsJson('server-report/api/generate-monthly-overview', ['idServer' => 1, 'year' => (int) date('Y'), 'month' => (int) date('n')]);
     $this->_testApiRouteReturnsJson('server-report/api/plan-activities', ['idTemplate' => 1, 'idServers' => '1', 'dateStart' => date('Y-m-d')]);
     $this->_testApiRouteReturnsJson('server-report/api/log-activity', ['idServer' => 1, 'activity' => 'test']);
     $this->_testApiRouteReturnsJson('server-report/api/create-report-from-activity', ['idActivity' => 1]);

@@ -9,7 +9,7 @@ class Settings extends \Hubleto\Erp\Controller
   public function getBreadcrumbs(): array
   {
     return array_merge(parent::getBreadcrumbs(), [
-      [ 'url' => 'server-report', 'content' => $this->translate('Servers') ],
+      [ 'url' => 'server-report', 'content' => $this->translate('Server report') ],
       [ 'url' => 'server-report/settings', 'content' => $this->translate('Settings') ],
     ]);
   }

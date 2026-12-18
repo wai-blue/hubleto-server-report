@@ -32,7 +32,7 @@ class Workflow extends \Hubleto\App\Community\Workflow\Services\Workflow
     $items = $items->get()?->toArray() ?? [];
 
     foreach ($items as $key => $item) {
-      $items[$key]['_DETAIL_URL'] = 'server-report/' . $item['id'];
+      $items[$key]['_DETAIL_URL'] = 'server-report/servers/' . $item['id'];
       $items[$key]['_DETAIL_VIEW'] = '@Hubleto:App:External:WaiBlue:ServerReport/WorkflowItemDetail.twig';
     }
 

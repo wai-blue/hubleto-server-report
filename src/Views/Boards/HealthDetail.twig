@@ -28,7 +28,7 @@
   {% for s in viewParams.servers %}
     <div style="border: 1px solid #e5e7eb; border-left: 6px solid {{ s.color }}; border-radius: 6px; padding: 8px 12px; margin-bottom: 8px;">
       <div class="flex gap-2" style="align-items: center; flex-wrap: wrap;">
-        <a href="{{ viewParams.projectUrl }}/server-report/{{ s.id }}" target="_blank" style="font-weight: 600;">{{ s.name }}</a>
+        <a href="{{ viewParams.projectUrl }}/server-report/servers/{{ s.id }}" target="_blank" style="font-weight: 600;">{{ s.name }}</a>
         <span style="background: {{ s.color }}; color: #ffffff; border-radius: 4px; padding: 1px 8px;">{{ s.label }}</span>
         {% if s.customer %}<span class="text-sm">{{ s.customer }}</span>{% endif %}
         <span class="text-sm" style="margin-left: auto;">

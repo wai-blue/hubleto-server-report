@@ -13,6 +13,8 @@ import TableStackItems from './TableStackItems';
 import TableHealthStatuses from './TableHealthStatuses';
 import ServerStatusScript from './ServerStatusScript';
 import TableActivityReports from './TableActivityReports';
+import Modal from '@hubleto/react-ui/components/fc/Modal';
+import TableVersions from '@hubleto/apps/Documents/Components/FC/TableVersions';
 
 export interface FormServerProps extends FormProps {}
 
@@ -23,19 +25,7 @@ const T = new Translator(parentApp + '/Loader', 'Components/' + componentName);
 /** TabDefault */
 const TabDefault = (props: FormServerProps) => {
   const form = React.useContext(FormMetaContext);
-  const pdf: string = useRecordField('pdf', '');
   const TAGS: Array<any> = useRecordField('TAGS', []);
-
-  const [generating, setGenerating] = React.useState<boolean>(false);
-
-  const generateReport = () => {
-    setGenerating(true);
-    request.get('server-report/api/generate-report', {idServer: form.id}, (data: any) => {
-      setGenerating(false);
-      if (data.status == 'success') form.reload();
-      else alert(data.message ?? T.translate('The report could not be generated.'));
-    });
-  };
 
   return <>
     <div className='flex-dyn gap-2 mt-2'>
@@ -67,21 +57,6 @@ const TabDefault = (props: FormServerProps) => {
         <Input field='note' />
       </div>
       <div className='flex-1'>
-        {form.id > 0 ? <div className='flex gap-2 flex-wrap mb-2'>
-          <button className='btn btn-small btn-transparent' disabled={generating} onClick={generateReport}>
-            <span className='icon'><i className='fas fa-file-pdf'></i></span>
-            <span className='text'>{generating ? T.translate('Generating...') : T.translate('Generate server report (PDF)')}</span>
-          </button>
-          {pdf ? <a
-            className='btn btn-small btn-transparent'
-            target='_blank'
-            href={globalThis.hubleto.config.uploadUrl + '/' + pdf}
-          >
-            <span className='icon'><i className='fas fa-download'></i></span>
-            <span className='text'>{T.translate('Open the latest report')}</span>
-          </a> : null}
-        </div> : null}
-
         {form.id > 0
           ? <ServerOverview idServer={form.id} />
           : <div className='alert alert-info mb-2'>{T.translate('The overview of the server is shown after the server is saved.')}</div>
@@ -214,6 +189,111 @@ const TabServerStatusScript = (props: FormServerProps) => {
   return <ServerStatusScript uid={props.uid + '_server_status_script'} serverUid={serverUid} serverName={name} />;
 }
 
+/** Translated names of months, January first */
+const monthNames = (): Array<string> => [
+  T.translate('January'), T.translate('February'), T.translate('March'), T.translate('April'),
+  T.translate('May'), T.translate('June'), T.translate('July'), T.translate('August'),
+  T.translate('September'), T.translate('October'), T.translate('November'), T.translate('December'),
+];
+
+/** Modal selecting the year and the month of the monthly overview, which it then generates */
+const GenerateMonthlyOverviewModal = (props: {uid: string, idServer: number, onClose: () => void, onGenerated: () => void}) => {
+  const now = new Date();
+  const previousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const [year, setYear] = React.useState<number>(previousMonth.getFullYear());
+  const [month, setMonth] = React.useState<number>(previousMonth.getMonth() + 1);
+  const [generating, setGenerating] = React.useState<boolean>(false);
+
+  const years: Array<number> = [];
+  for (let y = now.getFullYear(); y >= now.getFullYear() - 10; y--) years.push(y);
+
+  const isFuture = year == now.getFullYear() && month > now.getMonth() + 1;
+
+  const generate = () => {
+    setGenerating(true);
+    request.get('server-report/api/generate-monthly-overview', {idServer: props.idServer, year: year, month: month}, (data: any) => {
+      setGenerating(false);
+      if (data.status == 'success') props.onGenerated();
+      else alert(data.message ?? T.translate('The monthly overview could not be generated.'));
+    }, (data: any) => {
+      setGenerating(false);
+      alert(data?.message ?? T.translate('The monthly overview could not be generated.'));
+    });
+  };
+
+  return <Modal
+    uid={props.uid}
+    type='centered'
+    title={T.translate('Generate monthly overview')}
+    renderHeader={true}
+    renderCloseButton={true}
+    onClose={() => props.onClose()}
+  >
+    <div className='flex flex-col gap-2'>
+      <div className='flex gap-2 items-center'>
+        <label>{T.translate('Year')}</label>
+        <select value={year} onChange={(e) => setYear(parseInt(e.currentTarget.value))}>
+          {years.map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
+        <label>{T.translate('Month')}</label>
+        <select value={month} onChange={(e) => setMonth(parseInt(e.currentTarget.value))}>
+          {monthNames().map((name, index) => <option key={index} value={index + 1}>{name}</option>)}
+        </select>
+      </div>
+      {isFuture ? <div className='alert alert-warning'>{T.translate('The month is in the future.')}</div> : null}
+      <div>
+        <button className='btn btn-add' disabled={generating || isFuture} onClick={generate}>
+          <span className='icon'><i className='fas fa-file-pdf'></i></span>
+          <span className='text'>{generating ? T.translate('Generating...') : T.translate('Generate')}</span>
+        </button>
+      </div>
+    </div>
+  </Modal>;
+}
+
+/** TabMonthlyOverviews: generating of monthly overviews (PDF) and the list of the generated ones (versions of the server's document) */
+const TabMonthlyOverviews = (props: FormServerProps) => {
+  const form = React.useContext(FormMetaContext);
+  const idDocument: number = useRecordField('id_document', 0);
+  const [showModal, setShowModal] = React.useState<boolean>(false);
+  const [tableKey, setTableKey] = React.useState<number>(0);
+
+  if (form.id <= 0) return <div className='alert alert-info'>{T.translate('Create the server first')}</div>;
+
+  return <>
+    <div className='flex gap-2 flex-wrap my-2'>
+      <button className='btn btn-add' onClick={() => setShowModal(true)}>
+        <span className='icon'><i className='fas fa-file-pdf'></i></span>
+        <span className='text'>{T.translate('Generate monthly overview')}</span>
+      </button>
+    </div>
+
+    {idDocument > 0
+      ? <div key={tableKey}>
+        <TableVersions
+          tag={'table_server_monthly_overviews'}
+          parentForm={form}
+          uid={props.uid + '_table_server_monthly_overviews'}
+          idDocument={idDocument}
+          readonly={true}
+        />
+      </div>
+      : <div className='alert alert-info'>{T.translate('No monthly overview has been generated yet.')}</div>
+    }
+
+    {showModal ? <GenerateMonthlyOverviewModal
+      uid={props.uid + '_generate_monthly_overview'}
+      idServer={form.id}
+      onClose={() => setShowModal(false)}
+      onGenerated={() => {
+        setShowModal(false);
+        setTableKey(tableKey + 1);
+        form.reload();
+      }}
+    /> : null}
+  </>;
+}
+
 /** TabCalendar: the same principle as in FormDeal */
 const TabCalendar = (props: FormServerProps) => {
   const form = React.useContext(FormMetaContext);
@@ -244,16 +324,17 @@ const FormServer = (props: FormServerProps) => {
     componentName={componentName}
     parentApp={parentApp}
     model={parentApp + '/Models/Server'}
-    urlSlug='server-report'
+    urlSlug='server-report/servers'
     endpointParams={{saveRelations: ['TAGS', 'STACK']}}
     title={{fields: ['name'], sub: T.translate('Server')}}
     tabs={{
       default: {title: <b>{T.translate('Server')}</b>, content: () => <TabDefault {...props} />},
       details: {title: T.translate('Details'), content: () => <TabDetails {...props} />},
       calendar: {title: T.translate('Calendar'), content: () => <TabCalendar {...props} />},
-      stack: {title: T.translate('Application stack'), content: () => <TabStack {...props} />},
-      health: {title: T.translate('Health history'), content: () => <TabHealth {...props} />},
-      reports: {title: T.translate('Reported activities'), content: () => <TabReportedActivities {...props} />},
+      stack: {title: T.translate('Stack'), content: () => <TabStack {...props} />},
+      health: {title: T.translate('Health'), content: () => <TabHealth {...props} />},
+      reports: {title: T.translate('Reports'), content: () => <TabReportedActivities {...props} />},
+      monthlyOverviews: {title: T.translate('Monthly overviews'), content: () => <TabMonthlyOverviews {...props} />},
       serverStatusScript: {title: T.translate('Server status script'), content: () => <TabServerStatusScript {...props} />},
     }}
     {...props}
