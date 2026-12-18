@@ -361,11 +361,16 @@ const TabMonthlyOverviews = (props: FormServerProps) => {
   if (form.id <= 0) return <div className='alert alert-info'>{T.translate('Create the server first')}</div>;
 
   return <>
+    <Input field='id_template' />
     <div className='flex gap-2 flex-wrap my-2'>
       <button className='btn btn-add' onClick={() => setShowModal(true)}>
         <span className='icon'><i className='fas fa-file-pdf'></i></span>
         <span className='text'>{T.translate('Generate monthly overview')}</span>
       </button>
+      <a className='btn btn-transparent' href={globalThis.hubleto.config.projectUrl + '/server-report/monthly-overview-template'} target='_blank'>
+        <span className='icon'><i className='fas fa-file-code'></i></span>
+        <span className='text'>{T.translate('Template of the monthly overview')}</span>
+      </a>
     </div>
 
     <div key={tableKey}>

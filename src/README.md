@@ -75,12 +75,15 @@ All tables have the prefix `servers`: `servers`, `servers_providers`, `servers_d
 * **Recurrence:** typical activities are expanded to recurrence dates server-side from the chosen start date, in the format
   used by the Calendar app.
 * **Monthly overview (PDF):** `server-report/api/generate-monthly-overview` (tab *Monthly overviews* of the server) uses
-  `Documents\Generator` with the template whose `used_for` is `servers-server-report` (created during installation from
-  `DefaultTemplates/ServerReport.twig`). The overview contains details of the server, the time of generation, the current
+  `Documents\Generator` with the template selected in the server (`id_template`, tab *Monthly overviews*),
+  or, if none is selected, the newest template of the Documents app whose `used_for` is `server-monthly-overview`.
+  Templates are created by the template builder (`server-report/monthly-overview-template`, `Services/OverviewTemplateBuilder.php`)
+  from `DefaultTemplates/MonthlyOverview.twig` - title, header and footer texts, color and sections are chosen in the builder.
+  If there is none, one with the default options is created on installation or with the first overview. The overview contains details of the server, the time of generation, the current
   health with its history in the month, the application stack and activities of the month. Each month has its own document
   ("Monthly server overview <server> <month> <year>", listed in the tab); each generated overview is a new version of it,
   with the month and the year in the notes of the version. The preview of the template in the Documents app shows the last N days
-  (setting, 90 by default). You can edit the template in the Documents app or select another template in the server (`id_template`).
+  (setting, 90 by default). You can edit the created template in the Documents app.
 * **Dashboards:** *Dashboard* shows the overall health of servers managed by a user, *Detailed dashboard* adds metrics and
   activities of the last X days (setting, 14 by default). As panels of the Dashboards app both accept the options
   `userEmail` (empty = the current user) and, for the detailed one, `days`.

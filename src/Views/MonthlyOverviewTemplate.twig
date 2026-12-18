@@ -1,0 +1,7 @@
+<h1 class="app-main-title">{{ translate('Server report') }}: {{ translate('Template of the monthly overview') }}</h1>
+
+<hblreact-server-report-monthly-overview-template
+  string:uid="server-report-monthly-overview-template"
+  json:default-options='{{ viewParams.defaultOptions|json_encode }}'
+  json:templates='{{ viewParams.templates|json_encode }}'
+></hblreact-server-report-monthly-overview-template>

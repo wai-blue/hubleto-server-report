@@ -36,12 +36,14 @@ class Routes extends \Hubleto\Erp\Core
       '/^server-report\/?$/' => Controllers\Home::class,
       '/^server-report\/settings\/?$/' => Controllers\Settings::class,
       '/^server-report\/planner\/?$/' => Controllers\Planner::class,
+      '/^server-report\/monthly-overview-template\/?$/' => Controllers\MonthlyOverviewTemplate::class,
 
       '/^server-report\/board\/health-overview\/?$/' => Controllers\Boards\HealthOverview::class,
       '/^server-report\/board\/health-detail\/?$/' => Controllers\Boards\HealthDetail::class,
 
       '/^server-report\/api\/get-server-overview\/?$/' => Controllers\Api\GetServerOverview::class,
       '/^server-report\/api\/generate-monthly-overview\/?$/' => Controllers\Api\GenerateMonthlyOverview::class,
+      '/^server-report\/api\/create-monthly-overview-template\/?$/' => Controllers\Api\CreateMonthlyOverviewTemplate::class,
       '/^server-report\/api\/get-planner-data\/?$/' => Controllers\Api\GetPlannerData::class,
       '/^server-report\/api\/plan-activities\/?$/' => Controllers\Api\PlanActivities::class,
       '/^server-report\/api\/log-activity\/?$/' => Controllers\Api\LogActivity::class,

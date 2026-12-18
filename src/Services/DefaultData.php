@@ -2,20 +2,18 @@
 
 namespace Hubleto\App\External\WaiBlue\ServerReport\Services;
 
-use Hubleto\App\Community\Documents\Models\Template;
 use Hubleto\App\Community\Settings\Models\ActivityType;
 use Hubleto\App\Community\Workflow\Models\Workflow as WorkflowModel;
 use Hubleto\App\Community\Workflow\Models\WorkflowStep;
 use Hubleto\App\External\WaiBlue\ServerReport\Models\ActivityTemplate;
 
 /**
- * Default data of the app: workflow of a server, template of the PDF server report, typical activities.
+ * Default data of the app: workflow of a server, template of the monthly server overview, typical activities.
  * Every method is idempotent. They are called from installApp() and, as a safety net, when a server is created.
  */
 class DefaultData extends \Hubleto\Erp\Core
 {
   public const WORKFLOW_GROUP = 'server-report';
-  public const TEMPLATE_USED_FOR = 'servers-server-report';
 
   public const TAG_PLANNED = 'servers-planned';
   public const TAG_PROVISIONING = 'servers-provisioning';
@@ -87,41 +85,28 @@ class DefaultData extends \Hubleto\Erp\Core
   }
 
   /**
-   * Creates the default template of the PDF server report.
+   * Creates the template of the monthly server overview with the default options of the template builder,
+   * if there is no such template yet.
    *
    * @return void
-   *
    */
   public function ensureReportTemplate(): void
   {
     if ($this->getReportTemplateId() > 0) return;
 
-    /** @var Template $mTemplate */
-    $mTemplate = $this->getModel(Template::class);
-
-    $file = __DIR__ . '/../DefaultTemplates/ServerReport.twig';
-    $content = is_file($file) ? (string) file_get_contents($file) : '';
-
-    $mTemplate->record->recordCreate([
-      'name' => $this->translate('Monthly server overview'),
-      'used_for' => self::TEMPLATE_USED_FOR,
-      'content' => $content,
-      'notes' => $this->translate('Default template of the PDF server report (app Servers).'),
-    ]);
+    /** @var OverviewTemplateBuilder $builder */
+    $builder = $this->getService(OverviewTemplateBuilder::class);
+    $builder->createTemplate($builder->defaultOptions());
   }
 
   /**
-   * Id of the default template of the server report, 0 if it does not exist.
+   * ID of the newest template of the monthly server overview, 0 if it does not exist.
    *
    * @return int
-   *
    */
   public function getReportTemplateId(): int
   {
-    /** @var Template $mTemplate */
-    $mTemplate = $this->getModel(Template::class);
-    $template = $mTemplate->record->where('used_for', self::TEMPLATE_USED_FOR)->orderBy('id')->first();
-    return $template ? (int) $template->id : 0;
+    return $this->getService(OverviewTemplateBuilder::class)->getTemplateId();
   }
 
   /**

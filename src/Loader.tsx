@@ -15,6 +15,7 @@ import TableServerActivities from "./Components/FC/TableServerActivities"
 import TableActivityReports from "./Components/FC/TableActivityReports"
 import FormServerActivity from "./Components/FC/FormServerActivity"
 import ServersPlanner from "./Components/FC/ServersPlanner"
+import MonthlyOverviewTemplate from "./Components/FC/MonthlyOverviewTemplate"
 
 const T = new Translator('Hubleto/App/External/WaiBlue/ServerReport/Loader', 'manifest');
 
@@ -34,6 +35,7 @@ class ServerReportApp extends App {
     globalThis.hubleto.registerReactComponent('ServerReportTableServerActivities', TableServerActivities);
     globalThis.hubleto.registerReactComponent('ServerReportTableActivityReports', TableActivityReports);
     globalThis.hubleto.registerReactComponent('ServerReportPlanner', ServersPlanner);
+    globalThis.hubleto.registerReactComponent('ServerReportMonthlyOverviewTemplate', MonthlyOverviewTemplate);
 
     // form of an activity of a server, used by the Calendar app (see Calendar.php, 'formComponent')
     globalThis.hubleto.registerReactComponent('ServersFormServerActivity', FormServerActivity);

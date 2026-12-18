@@ -75,7 +75,9 @@ class Server extends \Hubleto\Erp\Model
       'id_workflow' => (new Lookup($this, $this->translate('Workflow'), Workflow::class))->setFkOnDelete('SET NULL')->setReadonly(),
       'id_workflow_step' => (new Lookup($this, $this->translate('Workflow step'), WorkflowStep::class))->setFkOnDelete('SET NULL')->setDefaultVisible()->setReadonly(),
       'note' => (new Text($this, $this->translate('Note'))),
-      'id_template' => (new Lookup($this, $this->translate('Report template'), Template::class))->setFkOnDelete('SET NULL'),
+      'id_template' => (new Lookup($this, $this->translate('Template of the monthly overview'), Template::class))
+        ->setFkOnDelete('SET NULL')
+        ->setHint($this->translate('Template (Documents app) the monthly overviews of this server are generated from. Empty = the newest template created by the template builder of the monthly overview.')),
       'id_document' => (new Lookup($this, $this->translate('Report document'), Document::class))->setFkOnDelete('SET NULL')->setReadonly(),
       'pdf' => (new Varchar($this, $this->translate('Latest report (PDF)')))->setReadonly(),
       'virt_tags' => (new Virtual($this, $this->translate('Tags')))->setDefaultVisible()->setProperty('sql', "

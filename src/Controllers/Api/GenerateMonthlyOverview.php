@@ -51,6 +51,8 @@ class GenerateMonthlyOverview extends \Hubleto\Erp\Controllers\ApiController
       $defaultData = $this->getService(DefaultData::class);
       $defaultData->ensure();
 
+      // the template selected in the server, otherwise the newest template of the monthly overview
+      // (created by the template builder, or the default one by ensure() above)
       $idTemplate = (int) $server->id_template;
       if ($idTemplate <= 0) $idTemplate = $defaultData->getReportTemplateId();
       if ($idTemplate <= 0) return ['status' => 'error', 'message' => $this->translate('Template of the monthly overview was not found.')];
@@ -78,7 +80,6 @@ class GenerateMonthlyOverview extends \Hubleto\Erp\Controllers\ApiController
       if ($idDocument > 0) {
         $mServer->record->where($t . '.id', $idServer)->update([
           'id_document' => $idDocument,
-          'id_template' => $idTemplate,
           'pdf' => $file,
         ]);
       }
