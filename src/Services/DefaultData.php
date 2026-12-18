@@ -103,7 +103,7 @@ class DefaultData extends \Hubleto\Erp\Core
     $content = is_file($file) ? (string) file_get_contents($file) : '';
 
     $mTemplate->record->recordCreate([
-      'name' => $this->translate('Server report'),
+      'name' => $this->translate('Monthly server overview'),
       'used_for' => self::TEMPLATE_USED_FOR,
       'content' => $content,
       'notes' => $this->translate('Default template of the PDF server report (app Servers).'),

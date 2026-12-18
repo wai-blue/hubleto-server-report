@@ -77,8 +77,9 @@ All tables have the prefix `servers`: `servers`, `servers_providers`, `servers_d
 * **Monthly overview (PDF):** `server-report/api/generate-monthly-overview` (tab *Monthly overviews* of the server) uses
   `Documents\Generator` with the template whose `used_for` is `servers-server-report` (created during installation from
   `DefaultTemplates/ServerReport.twig`). The overview contains details of the server, the time of generation, the current
-  health with its history in the month, the application stack and activities of the month. Each overview is a new version
-  of the server's document, listed in the tab. The preview of the template in the Documents app shows the last N days
+  health with its history in the month, the application stack and activities of the month. Each month has its own document
+  ("Monthly server overview <server> <month> <year>", listed in the tab); each generated overview is a new version of it,
+  with the month and the year in the notes of the version. The preview of the template in the Documents app shows the last N days
   (setting, 90 by default). You can edit the template in the Documents app or select another template in the server (`id_template`).
 * **Dashboards:** *Dashboard* shows the overall health of servers managed by a user, *Detailed dashboard* adds metrics and
   activities of the last X days (setting, 14 by default). As panels of the Dashboards app both accept the options

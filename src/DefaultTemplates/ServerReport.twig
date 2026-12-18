@@ -11,7 +11,7 @@
 </style>
 
 <h1>{{ name }}</h1>
-<div class="muted">{% if period_month %}Monthly overview {{ period_from|date('F Y') }}{% else %}Server report{% endif %} &middot; generated {{ generated_at }}</div>
+<div class="muted">{% if period_month %}Monthly server overview &middot; <b>{{ period_label }}</b> ({{ period_from }} - {{ period_to }}){% else %}Server report{% endif %} &middot; generated {{ generated_at }}</div>
 
 <h2>Server details</h2>
 <table>

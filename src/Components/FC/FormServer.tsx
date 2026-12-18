@@ -14,7 +14,7 @@ import TableHealthStatuses from './TableHealthStatuses';
 import ServerStatusScript from './ServerStatusScript';
 import TableActivityReports from './TableActivityReports';
 import Modal from '@hubleto/react-ui/components/fc/Modal';
-import TableVersions from '@hubleto/apps/Documents/Components/FC/TableVersions';
+import TableDocuments from '@hubleto/apps/Documents/Components/FC/TableDocuments';
 
 export interface FormServerProps extends FormProps {}
 
@@ -352,10 +352,9 @@ const GenerateMonthlyOverviewModal = (props: {uid: string, idServer: number, onC
   </Modal>;
 }
 
-/** TabMonthlyOverviews: generating of monthly overviews (PDF) and the list of the generated ones (versions of the server's document) */
+/** TabMonthlyOverviews: generating of monthly overviews (PDF) and the list of the generated ones (documents of the server, one per month) */
 const TabMonthlyOverviews = (props: FormServerProps) => {
   const form = React.useContext(FormMetaContext);
-  const idDocument: number = useRecordField('id_document', 0);
   const [showModal, setShowModal] = React.useState<boolean>(false);
   const [tableKey, setTableKey] = React.useState<number>(0);
 
@@ -369,18 +368,15 @@ const TabMonthlyOverviews = (props: FormServerProps) => {
       </button>
     </div>
 
-    {idDocument > 0
-      ? <div key={tableKey}>
-        <TableVersions
-          tag={'table_server_monthly_overviews'}
-          parentForm={form}
-          uid={props.uid + '_table_server_monthly_overviews'}
-          idDocument={idDocument}
-          readonly={true}
-        />
-      </div>
-      : <div className='alert alert-info'>{T.translate('No monthly overview has been generated yet.')}</div>
-    }
+    <div key={tableKey}>
+      <TableDocuments
+        tag={'table_server_monthly_overviews'}
+        parentForm={form}
+        uid={props.uid + '_table_server_monthly_overviews'}
+        endpointParams={{linkedModel: parentApp + '/Models/Server', linkedRecordId: form.id}}
+        readonly={true}
+      />
+    </div>
 
     {showModal ? <GenerateMonthlyOverviewModal
       uid={props.uid + '_generate_monthly_overview'}

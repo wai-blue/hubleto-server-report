@@ -64,6 +64,7 @@ class Reporting extends \Hubleto\Erp\Core
     $vars['period_to'] = $until;
     $vars['period_year'] = $isMonthly ? $year : 0;
     $vars['period_month'] = $isMonthly ? $month : 0;
+    $vars['period_label'] = $isMonthly ? $this->monthLabel($year, $month) : '';
 
     $vars['owner_name'] = $this->userName($vars['OWNER'] ?? null);
     $vars['manager_name'] = $this->userName($vars['MANAGER'] ?? null);
@@ -103,6 +104,25 @@ class Reporting extends \Hubleto\Erp\Core
     $vars['activities'] = $this->activitiesInPeriod($idServer, $since, $until);
 
     return $vars;
+  }
+
+  /**
+   * Translated name of the month and the year, e.g. "November 2026".
+   *
+   * @param int $year
+   * @param int $month 1 - 12
+   *
+   * @return string
+   */
+  public function monthLabel(int $year, int $month): string
+  {
+    $months = [
+      1 => $this->translate('January'), 2 => $this->translate('February'), 3 => $this->translate('March'),
+      4 => $this->translate('April'), 5 => $this->translate('May'), 6 => $this->translate('June'),
+      7 => $this->translate('July'), 8 => $this->translate('August'), 9 => $this->translate('September'),
+      10 => $this->translate('October'), 11 => $this->translate('November'), 12 => $this->translate('December'),
+    ];
+    return ($months[$month] ?? (string) $month) . ' ' . $year;
   }
 
   /**

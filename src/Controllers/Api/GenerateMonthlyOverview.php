@@ -10,7 +10,8 @@ use Hubleto\App\External\WaiBlue\ServerReport\Services\Reporting;
 /**
  * Generates the PDF monthly overview of a server with Documents\Generator (the same principle as the invoices).
  * Activities and health history in the overview are of the given month (see Reporting::buildServerReportVars()).
- * Each overview is stored as a new version of the server's document (Server.id_document).
+ * Each month has its own document of the server, named "Monthly server overview <server> <month> <year>". Each generated
+ * overview is a new version of that document, with the month and the year in its notes. Server.id_document is the latest document.
  */
 class GenerateMonthlyOverview extends \Hubleto\Erp\Controllers\ApiController
 {
@@ -61,7 +62,8 @@ class GenerateMonthlyOverview extends \Hubleto\Erp\Controllers\ApiController
       $reporting = $this->getService(Reporting::class);
 
       $period = sprintf('%04d-%02d', $year, $month);
-      $documentName = $this->translate('Monthly overview') . ' ' . $server->name;
+      $periodLabel = $reporting->monthLabel($year, $month);
+      $documentName = $this->translate('Monthly server overview') . ' ' . $server->name . ' ' . $periodLabel;
       $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower((string) $server->name)), '-');
       $file = 'monthly-overview-' . ($slug === '' ? 'server' : $slug) . '-' . $period . '-' . date('Ymd-His') . '.pdf';
 
@@ -71,7 +73,7 @@ class GenerateMonthlyOverview extends \Hubleto\Erp\Controllers\ApiController
       $vars['user'] = $this->authProvider()->getUser();
       $vars['now'] = date('Y-m-d H:i:s');
 
-      $idDocument = $generator->generatePdfDocumentFromTemplate($documentName, Server::class, $idServer, $idTemplate, $file, $vars, true);
+      $idDocument = $generator->generatePdfDocumentFromTemplate($documentName, Server::class, $idServer, $idTemplate, $file, $vars, true, true, $periodLabel);
 
       if ($idDocument > 0) {
         $mServer->record->where($t . '.id', $idServer)->update([
