@@ -141,10 +141,8 @@ const ServerOverview = (props: ServerOverviewProps) => {
           if (key.endsWith('_percent')) {
             const color = value >= 90 ? '#dc2626' : (value >= 75 ? '#ea580c' : '#16a34a');
             formattedValue = <div className='flex gap-2'>
-              {value} %
-              <div style={{background: '#e5e7eb', borderRadius: '3px', height: '8px'}}>
-                <div style={{background: color, width: Math.min(value, 100) + '%', height: '8px', borderRadius: '3px'}}></div>
-              </div>
+              <div>{value} %</div>
+              <div style={{background: color, width: Math.min(value, 100) + '%', height: '8px', borderRadius: '3px'}}></div>
             </div>;
           } else {
             formattedValue = value;
