@@ -57,7 +57,7 @@ const ServerOverview = (props: ServerOverviewProps) => {
         {[data.server.customer, data.server.location].filter((v: string) => v).join(' · ')}
       </>
       : null,
-    [T.translate('Health check note')]: health.note,
+    [T.translate('Health check note')]: health?.note ?? null,
     [T.translate('Application stack')]: stack,
     ...metrics
   };
