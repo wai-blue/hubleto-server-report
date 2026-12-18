@@ -25,6 +25,9 @@ class ServerStatus extends \Hubleto\Erp\Controllers\ApiController
   /** Maximum number of status details stored with one health status. */
   public const MAX_STATUS_DETAILS = 50;
 
+  /** Maximum length of a value of the status details. */
+  public const MAX_STATUS_VALUE_LENGTH = 1000;
+
   /** Maximum number of applications in the application stack. */
   public const MAX_STACK_ITEMS = 50;
 
@@ -34,7 +37,7 @@ class ServerStatus extends \Hubleto\Erp\Controllers\ApiController
   public array $parameters = [
     'serverUid' => ['type' => 'string', 'required' => true, 'description' => 'UID of the server (shown in the tab "Server status script" of the server).'],
     'overall' => ['type' => 'integer', 'enum' => [0, 1, 2, 3, 4], 'default' => 0, 'description' => 'Overall status: 0 = unknown, 1 = OK, 2 = warning, 3 = critical, 4 = down.'],
-    'status' => ['type' => 'object', 'description' => 'Status details as key-value pairs with scalar values, e.g. {"uptime_days": 12.5, "cpu_percent": 7.1, "memory_percent": 43.2, "disk_percent": 61.0}.'],
+    'status' => ['type' => 'object', 'description' => 'Status details as key-value pairs with scalar values, e.g. {"uptime_days": 12.5, "cpu_percent": 7.1, "memory_percent": 43.2, "disk_percent": 61.0, "os_name": "Debian GNU/Linux 12 (bookworm)"}. Texts can have at most 1000 characters.'],
     'note' => ['type' => 'string', 'description' => 'Optional note.'],
     'applicationStack' => ['type' => 'object', 'description' => 'Current application stack: names of the applications and their versions, e.g. {"Nginx": "1.22.1", "PHP": "8.2.28"}.'],
   ];
@@ -69,6 +72,9 @@ class ServerStatus extends \Hubleto\Erp\Controllers\ApiController
     foreach ($status as $key => $value) {
       if (!is_scalar($value) && $value !== null) {
         throw new GeneralException('Values of `status` must be scalar (detail `' . $key . '`).');
+      }
+      if (mb_strlen((string) $value) > self::MAX_STATUS_VALUE_LENGTH) {
+        throw new GeneralException('Values of `status` can have at most ' . self::MAX_STATUS_VALUE_LENGTH . ' characters (detail `' . $key . '`).');
       }
     }
 

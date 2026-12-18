@@ -35,7 +35,7 @@ class StackItem extends \Hubleto\Erp\Model
   public function describeColumns(): array
   {
     return array_merge(parent::describeColumns(), [
-      'id_server' => (new Lookup($this, $this->translate('Server'), Server::class))->setFkOnDelete('CASCADE')->setRequired()->setDefaultVisible(),
+      'id_server' => (new Lookup($this, $this->translate('Server'), Server::class))->setFkOnDelete('CASCADE')->setRequired(),
       'name' => (new Varchar($this, $this->translate('Application')))->setRequired()->setDefaultVisible(),
       'version' => (new Varchar($this, $this->translate('Version')))->setDefaultVisible(),
       'configuration' => (new Json($this, $this->translate('Configuration')))->setReactComponent('InputJsonKeyValue'),

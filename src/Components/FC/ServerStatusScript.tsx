@@ -54,13 +54,21 @@ APP = ${JSON.stringify(appNamespace)}
 WARNING_PERCENT = 80
 CRITICAL_PERCENT = 90
 
+# thresholds of the overall status, in days until the expiration of an SSL certificate of a web server (Apache, Nginx)
+SSL_WARNING_DAYS = 14
+SSL_CRITICAL_DAYS = 3
+
+# at most this many SSL certificates are checked, texts of status details are shortened to this length
+MAX_CERTIFICATES = 20
+MAX_TEXT_LENGTH = 1000
+
 OVERALL_OK = 1
 OVERALL_WARNING = 2
 OVERALL_CRITICAL = 3
 `;
 }
 
-/** Part of both scripts: CPU usage, versions of applications, sending of the status. Uses functions of the platform part. */
+/** Part of both scripts: CPU usage, versions of applications, SSL of web servers, sending of the status. Uses functions and constants of the platform part. */
 const scriptCommon = (): string => {
   return String.raw`
 def cpu_percent(interval=1.0):
@@ -69,6 +77,15 @@ def cpu_percent(interval=1.0):
     idle2, total2 = cpu_times()
     total = total2 - total1
     return round(100.0 * (total - (idle2 - idle1)) / total, 1) if total > 0 else 0.0
+
+
+def format_ports(public, local):
+    """Text of listening ports: ports open to the network, then ports listening only on localhost."""
+    text = ", ".join(str(port) for port in sorted(public))
+    local = local - public
+    if local:
+        text += ("; " if text else "") + "local only: " + ", ".join(str(port) for port in sorted(local))
+    return text[:MAX_TEXT_LENGTH]
 
 
 def system_status():
@@ -84,6 +101,8 @@ def system_status():
     if len(disks) > 1:
         for path, percent in disks.items():
             status["disk_percent " + path] = percent
+    status.update(platform_details())
+    status.update(ssl_details())
     return status
 
 
@@ -95,17 +114,21 @@ def find_executable(candidate):
     return shutil.which(candidate, path=SEARCH_PATH)
 
 
+def run(executable, args, timeout=10):
+    """Output (stdout and stderr) of the executable, or None if it can not be run."""
+    try:
+        result = subprocess.run([executable] + args, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout + result.stderr
+
+
 def command_version(candidates, args, pattern):
     """Version from the output of the first of the executables which exists and prints it, or None."""
     for candidate in candidates:
         executable = find_executable(candidate)
-        if not executable:
-            continue
-        try:
-            result = subprocess.run([executable] + args, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=10)
-        except (OSError, subprocess.SubprocessError):
-            continue
-        match = re.search(pattern, result.stdout + result.stderr)
+        output = run(executable, args) if executable else None
+        match = re.search(pattern, output) if output else None
         if match:
             return match.group(1)
     return None
@@ -125,23 +148,140 @@ def tomcat_version(patterns):
     return None
 
 
+def apache_ssl_enabled():
+    """True if the SSL module of Apache is enabled."""
+    if APACHE_DEBIAN_MODULES and os.path.isdir(APACHE_DEBIAN_MODULES):
+        return os.path.exists(APACHE_DEBIAN_MODULES + "/ssl.load")
+    return command_version(APACHE_COMMANDS, ["-M"], r"(ssl_module)") is not None
+
+
+def read_config(patterns, comment):
+    """Contents of the configuration files matching the patterns, without comments."""
+    texts = []
+    for path in sorted({path for pattern in patterns for path in glob.glob(pattern)}):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                texts.append(re.sub(comment, "", f.read()))
+        except OSError:
+            continue
+    return texts
+
+
+def add_ssl_host(hosts, name, address, port):
+    """Adds an SSL website (server name, address to connect to, port) to the list, once for each server name and port."""
+    address = address.strip("[]")
+    if address in ("", "*", "_default_", "0.0.0.0"):
+        address = "127.0.0.1"
+    elif address == "::":
+        address = "::1"
+    if (name, port) not in [(host[0], host[2]) for host in hosts]:
+        hosts.append((name, address, port))
+
+
+def apache_ssl_hosts():
+    """Virtual hosts of Apache with SSL: list of (server name, address, port), read from the configuration files."""
+    hosts = []
+    for text in read_config(APACHE_CONFIG_PATTERNS, r"(?m)^\s*#.*$"):
+        for header, body in re.findall(r"(?is)<VirtualHost\s+([^>]+)>(.*?)</VirtualHost>", text):
+            name = re.search(r"(?im)^\s*ServerName\s+(?:https?://)?([^\s:/]+)", body)
+            if not name or not re.search(r"(?im)^\s*SSLEngine\s+on\b", body):
+                continue
+            address, _, port = header.split()[0].rpartition(":")
+            add_ssl_host(hosts, name.group(1), address, int(port) if port.isdigit() else 443)
+    return hosts
+
+
+def nginx_server_blocks(text):
+    """Contents of the server blocks of an Nginx configuration."""
+    blocks = []
+    for match in re.finditer(r"(?<![\w$])server\s*\{", text):
+        depth, i = 1, match.end()
+        while i < len(text) and depth:
+            depth += {"{": 1, "}": -1}.get(text[i], 0)
+            i += 1
+        blocks.append(text[match.end():i - 1])
+    return blocks
+
+
+def nginx_ssl_hosts():
+    """Server blocks of Nginx with SSL: list of (server name, address, port), read from the configuration files."""
+    hosts = []
+    for text in read_config(NGINX_CONFIG_PATTERNS, r"#[^\n]*"):
+        for block in nginx_server_blocks(text):
+            names = re.search(r"(?m)^\s*server_name\s+([^;]+);", block)
+            name = next((n for n in names.group(1).split() if n != "_" and not n.startswith(("~", "*", "."))), None) if names else None
+            if not name:
+                continue
+            ssl_on = re.search(r"(?m)^\s*ssl\s+on\s*;", block) is not None  # before Nginx 1.15
+            for listen in re.findall(r"(?m)^\s*listen\s+([^;]+);", block):
+                parts = listen.split()
+                address, _, port = parts[0].rpartition(":")
+                if port.isdigit() and ("ssl" in parts[1:] or ssl_on):
+                    add_ssl_host(hosts, name, address, int(port))
+    return hosts
+
+
+def certificate_status(name, address, port):
+    """Days until the expiration of the certificate which the web server presents for the server name, verified like a browser does,
+    and its description. Days are None if the certificate is not valid (-1 if it expired)."""
+    context = ssl.create_default_context()
+    try:
+        with socket.create_connection((address, port), timeout=5) as sock:
+            with context.wrap_socket(sock, server_hostname=name) as tls:
+                expires = ssl.cert_time_to_seconds(tls.getpeercert()["notAfter"])
+    except ssl.SSLCertVerificationError as e:
+        reason = e.verify_message or str(e)
+        return (-1 if "expired" in reason else None), "invalid: " + reason
+    except (OSError, ssl.SSLError, KeyError) as e:
+        return None, "not reachable: " + str(e)
+    days = int((expires - time.time()) // 86400)
+    return days, "valid until " + time.strftime("%Y-%m-%d", time.gmtime(expires)) + " (" + str(days) + " days)"
+
+
+def ssl_details():
+    """Status details about SSL of the web servers (Apache, Nginx): whether SSL is enabled and the certificates of their SSL websites."""
+    details, hosts = {}, []
+    if command_version(APACHE_COMMANDS, ["-v"], r"Apache/(\S+)"):
+        details["apache_ssl"] = "enabled" if apache_ssl_enabled() else "disabled"
+        hosts += apache_ssl_hosts()
+    if command_version(NGINX_COMMANDS, ["-v"], r"nginx/(\S+)"):
+        details["nginx_ssl"] = "enabled" if command_version(NGINX_COMMANDS, ["-V"], r"(--with-http_ssl_module)") else "disabled"
+        for name, address, port in nginx_ssl_hosts():
+            add_ssl_host(hosts, name, address, port)
+    days_left = []
+    problems = 0
+    for name, address, port in hosts[:MAX_CERTIFICATES]:
+        days, text = certificate_status(name, address, port)
+        details["ssl_cert " + name + ":" + str(port)] = text[:MAX_TEXT_LENGTH]
+        if days is None or days < 0:
+            problems += 1
+        if days is not None:
+            days_left.append(days)
+    if days_left:
+        details["ssl_cert_days_left_min"] = min(days_left)
+    if problems:
+        details["ssl_cert_problems"] = problems
+    return details
+
+
+def overall_status(status):
+    highest = max(status["cpu_percent"], status["memory_percent"], status["disk_percent"])
+    days_left = status.get("ssl_cert_days_left_min")
+    if highest >= CRITICAL_PERCENT or (days_left is not None and days_left < SSL_CRITICAL_DAYS):
+        return OVERALL_CRITICAL
+    if highest >= WARNING_PERCENT or (days_left is not None and days_left < SSL_WARNING_DAYS) or status.get("ssl_cert_problems"):
+        return OVERALL_WARNING
+    return OVERALL_OK
+
+
 def main():
     status = system_status()
-
-    highest = max(status["cpu_percent"], status["memory_percent"], status["disk_percent"])
-    if highest >= CRITICAL_PERCENT:
-        overall = OVERALL_CRITICAL
-    elif highest >= WARNING_PERCENT:
-        overall = OVERALL_WARNING
-    else:
-        overall = OVERALL_OK
-
     stack = {name: version for name, version in application_stack().items() if version}
 
     body = json.dumps({
         "app": APP,
         "controller": "${apiController}",
-        "vars": {"serverUid": SERVER_UID, "overall": overall, "status": status, "applicationStack": stack},
+        "vars": {"serverUid": SERVER_UID, "overall": overall_status(status), "status": status, "applicationStack": stack},
     }).encode("utf-8")
 
     request = urllib.request.Request(
@@ -171,16 +311,19 @@ if __name__ == "__main__":
 const linuxScript = (serverUid: string, serverName: string, apiKey: string): string => {
   return String.raw`#!/usr/bin/env python3
 # Hubleto: status of the Linux server "${serverName.replace(/\s+/g, ' ')}"
-# Sends uptime, load, CPU, memory and disk usage (Server report > Health history) and versions
-# of installed applications (Server report > Application stack) to Hubleto.
+# Sends uptime, load, CPU, memory and disk usage, operating system, apt updates, open ports and SSL certificates of web servers
+# (Server report > Health history) and versions of installed applications (Server report > Application stack) to Hubleto.
 # Requires only Python 3 (no other packages). Run it regularly, e.g. every 5 minutes by cron.
 
 import glob
+import gzip
 import json
 import os
 import platform
 import re
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import time
@@ -194,6 +337,19 @@ DISKS = ["/"]
 
 # cron runs scripts with a short PATH, server binaries (apache2, nginx, sshd, ...) are often in sbin
 SEARCH_PATH = os.pathsep.join([os.environ.get("PATH", ""), "/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin"])
+
+# Apache: executables, enabled modules (Debian, Ubuntu) and configuration files with virtual hosts (Debian, Ubuntu, RHEL)
+APACHE_COMMANDS = ["apache2", "httpd"]
+APACHE_DEBIAN_MODULES = "/etc/apache2/mods-enabled"
+APACHE_CONFIG_PATTERNS = ["/etc/apache2/sites-enabled/*", "/etc/httpd/conf/httpd.conf", "/etc/httpd/conf.d/*.conf"]
+
+# Nginx: executables and configuration files with server blocks
+NGINX_COMMANDS = ["nginx"]
+NGINX_CONFIG_PATTERNS = ["/etc/nginx/nginx.conf", "/etc/nginx/conf.d/*.conf", "/etc/nginx/sites-enabled/*"]
+
+# apt (Debian, Ubuntu): package lists and history log (the current and the previous one)
+APT_LISTS = "/var/lib/apt/lists"
+APT_HISTORY_LOGS = ["/var/log/apt/history.log", "/var/log/apt/history.log.1.gz"]
 
 
 def uptime_days():
@@ -226,18 +382,113 @@ def disk_percent(path):
     return round(100.0 * used / (used + available), 1) if used + available > 0 else 0.0  # the same as "Use%" of df
 
 
+def os_name():
+    try:
+        with open("/etc/os-release") as f:
+            for line in f:
+                if line.startswith("PRETTY_NAME="):
+                    return line.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return platform.system()
+
+
+def tcp_connections():
+    """Listening TCP ports and the number of established TCP connections, from /proc/net/tcp and /proc/net/tcp6."""
+    public, local, established = set(), set(), 0
+    for path in ["/proc/net/tcp", "/proc/net/tcp6"]:
+        try:
+            with open(path) as f:
+                lines = f.readlines()[1:]
+        except OSError:
+            continue
+        for line in lines:
+            fields = line.split()
+            address, port = fields[1].rsplit(":", 1)
+            if fields[3] == "01":  # established
+                established += 1
+            elif fields[3] == "0A":  # listening
+                # 127.0.0.0/8, ::1 and ::ffff:127.0.0.0/104 (addresses are hexadecimal, 32-bit words in host byte order)
+                is_local = address.endswith("7F") if len(address) == 8 else (
+                    address == "00000000000000000000000001000000" or (address[16:24] == "FFFF0000" and address.endswith("7F"))
+                )
+                (local if is_local else public).add(int(port, 16))
+    return format_ports(public, local), established
+
+
+def time_details(key, timestamp):
+    """Status details of a point in time: the date and time, and the number of days since then."""
+    return {
+        key: time.strftime("%Y-%m-%d %H:%M", time.localtime(timestamp)),
+        key + "_days": round((time.time() - timestamp) / 86400, 1),
+    }
+
+
+def last_apt_upgrade():
+    """Time of the last upgrade of packages by apt (also by unattended-upgrades), from the history log of apt, or None."""
+    for path in APT_HISTORY_LOGS:
+        try:
+            with (gzip.open if path.endswith(".gz") else open)(path, "rt", encoding="utf-8", errors="replace") as f:
+                entries = f.read().split("\n\n")
+        except OSError:
+            continue
+        for entry in reversed(entries):
+            start = re.search(r"(?m)^Start-Date:\s*(\d{4}-\d\d-\d\d)\s+(\d\d:\d\d:\d\d)", entry)
+            if start and re.search(r"(?m)^Upgrade:", entry):
+                return time.mktime(time.strptime(start.group(1) + " " + start.group(2), "%Y-%m-%d %H:%M:%S"))
+    return None
+
+
+def apt_details():
+    """Last update of the package lists, last upgrade of packages and the number of upgradable packages (Debian, Ubuntu)."""
+    if not os.path.isdir(APT_LISTS):
+        return {}
+    details = {}
+    lists = glob.glob(APT_LISTS + "/*Release")
+    if lists:
+        details.update(time_details("apt_last_update", max(os.path.getmtime(path) for path in lists)))
+    upgraded = last_apt_upgrade()
+    if upgraded:
+        details.update(time_details("apt_last_upgrade", upgraded))
+    apt_get = find_executable("apt-get")
+    output = run(apt_get, ["-s", "-o", "Debug::NoLocking=1", "dist-upgrade"], timeout=60) if apt_get else None
+    if output is not None:
+        upgradable = [line for line in output.splitlines() if line.startswith("Inst ")]
+        details["apt_upgradable"] = len(upgradable)
+        details["apt_upgradable_security"] = len([line for line in upgradable if "security" in line.lower()])
+    return details
+
+
+def platform_details():
+    """Status details specific to Linux."""
+    listening, established = tcp_connections()
+    details = {
+        "os_name": os_name(),
+        "linux_kernel": platform.release(),
+        "tcp_listening": listening,
+        "tcp_established": established,
+    }
+    details.update(apt_details())
+    return details
+
+
 def application_stack():
     """Versions of installed applications. Applications which are not installed are not sent."""
     return {
-        "Apache": command_version(["apache2", "httpd"], ["-v"], r"Apache/(\S+)"),
-        "Nginx": command_version(["nginx"], ["-v"], r"nginx/(\S+)"),
+        "Linux kernel": platform.release(),
+        "Apache": command_version(APACHE_COMMANDS, ["-v"], r"Apache/(\S+)"),
+        "Nginx": command_version(NGINX_COMMANDS, ["-v"], r"nginx/(\S+)"),
         "PHP": command_version(["php"], ["-v"], r"PHP (\d\S*)"),
         "MySQL": command_version(["mysqld"], ["--version"], r"Ver (\d+\.\d+\.\d+)\b(?!-MariaDB)"),
         "MariaDB": command_version(["mariadbd", "mysqld"], ["--version"], r"(\d+\.\d+\.\d+)-MariaDB"),
         "OpenSSL": command_version(["openssl"], ["version"], r"OpenSSL (\S+)"),
+        "Certbot": command_version(["certbot"], ["--version"], r"certbot (\S+)"),
+        "CURL": command_version(["curl"], ["--version"], r"curl (\S+)"),
         "SSH": command_version(["sshd", "ssh"], ["-V"], r"OpenSSH_([^\s,]+)"),
         "Java": command_version(["java"], ["-version"], r'version "([^"]+)"'),
+        "OpenJDK": command_version(["java"], ["-version"], r'openjdk version "([^"]+)"'),
         "Python": platform.python_version(),
+        "Perl": command_version(["perl"], ["-v"], r"\(v(\d+\.\d+\.\d+)\)"),
         "Tomcat": tomcat_version(["/usr/share/tomcat*/lib/catalina.jar", "/opt/*tomcat*/lib/catalina.jar"]),
         "Rust": command_version(["rustc"], ["--version"], r"rustc (\S+)"),
         "Node": command_version(["node", "nodejs"], ["--version"], r"v(\d\S*)"),
@@ -249,8 +500,8 @@ def application_stack():
 /** Returns the Python script for Windows which sends the health status and the application stack of the server. Uses only the standard library of Python 3. */
 const windowsScript = (serverUid: string, serverName: string, apiKey: string): string => {
   return String.raw`# Hubleto: status of the Windows server "${serverName.replace(/\s+/g, ' ')}"
-# Sends uptime, CPU, memory and disk usage (Server report > Health history) and versions
-# of installed applications (Server report > Application stack) to Hubleto.
+# Sends uptime, CPU, memory and disk usage, operating system, open ports and SSL certificates of web servers
+# (Server report > Health history) and versions of installed applications (Server report > Application stack) to Hubleto.
 # Requires only Python 3 (no other packages). Run it regularly, e.g. every 5 minutes by Task Scheduler.
 
 import ctypes
@@ -261,11 +512,14 @@ import os
 import platform
 import re
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
+import winreg
 import zipfile
 
 ` + scriptConfig(serverUid, apiKey) + String.raw`
@@ -274,6 +528,15 @@ DISKS = ["C:\\"]
 
 # applications installed as services are often not in PATH, see also the paths in application_stack()
 SEARCH_PATH = os.environ.get("PATH", "")
+
+# Apache: executables and configuration files with virtual hosts
+APACHE_COMMANDS = ["httpd", "C:/Apache24/bin/httpd.exe", "C:/Program Files/Apache*/bin/httpd.exe", "C:/xampp/apache/bin/httpd.exe"]
+APACHE_DEBIAN_MODULES = ""
+APACHE_CONFIG_PATTERNS = ["C:/Apache24/conf/httpd.conf", "C:/Apache24/conf/extra/*.conf", "C:/xampp/apache/conf/httpd.conf", "C:/xampp/apache/conf/extra/*.conf"]
+
+# Nginx: executables and configuration files with server blocks
+NGINX_COMMANDS = ["nginx", "C:/nginx*/nginx.exe"]
+NGINX_CONFIG_PATTERNS = ["C:/nginx*/conf/nginx.conf", "C:/nginx*/conf/conf.d/*.conf", "C:/nginx*/conf/sites-enabled/*"]
 
 KERNEL32 = ctypes.windll.kernel32
 KERNEL32.GetTickCount64.restype = ctypes.c_ulonglong
@@ -316,18 +579,72 @@ def disk_percent(path):
     return round(100.0 * usage.used / usage.total, 1) if usage.total > 0 else 0.0
 
 
+def windows_info():
+    """Name and version of Windows, from the registry."""
+    values = {}
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion") as key:
+            for name in ["ProductName", "DisplayVersion", "ReleaseId", "CurrentBuildNumber", "UBR"]:
+                try:
+                    values[name] = str(winreg.QueryValueEx(key, name)[0])
+                except OSError:
+                    pass
+    except OSError:
+        return platform.system() + " " + platform.release(), platform.version()
+    name = values.get("ProductName", "Windows")
+    build = values.get("CurrentBuildNumber", "")
+    if name.startswith("Windows 10") and build.isdigit() and int(build) >= 22000:
+        name = "Windows 11" + name[len("Windows 10"):]  # the registry of Windows 11 still says Windows 10
+    version = "10.0." + build + ("." + values["UBR"] if "UBR" in values else "")
+    release = values.get("DisplayVersion") or values.get("ReleaseId")
+    return name, version + (" (" + release + ")" if release else "")
+
+
+def tcp_connections():
+    """Listening TCP ports and the number of established TCP connections, from Get-NetTCPConnection."""
+    public, local, established = set(), set(), 0
+    powershell = find_executable("powershell")
+    output = run(powershell, ["-NoProfile", "-NonInteractive", "-Command", "Get-NetTCPConnection | ForEach-Object { [string]$_.State + ' ' + $_.LocalAddress + ' ' + $_.LocalPort }"], timeout=60) if powershell else None
+    for line in (output or "").splitlines():
+        fields = line.split()
+        if len(fields) != 3 or not fields[2].isdigit():
+            continue
+        if fields[0] == "Established":
+            established += 1
+        elif fields[0] == "Listen":
+            (local if fields[1] == "::1" or fields[1].startswith("127.") else public).add(int(fields[2]))
+    return format_ports(public, local), established
+
+
+def platform_details():
+    """Status details specific to Windows."""
+    name, version = windows_info()
+    listening, established = tcp_connections()
+    return {
+        "os_name": name,
+        "windows_version": version,
+        "tcp_listening": listening,
+        "tcp_established": established,
+    }
+
+
 def application_stack():
     """Versions of installed applications, searched in PATH and in usual installation folders. Applications which are not installed are not sent."""
+    java = ["java", "C:/Program Files/Java/*/bin/java.exe", "C:/Program Files/Eclipse Adoptium/*/bin/java.exe", "C:/Program Files/Microsoft/jdk-*/bin/java.exe"]
     return {
-        "Apache": command_version(["httpd", "C:/Apache24/bin/httpd.exe", "C:/Program Files/Apache*/bin/httpd.exe", "C:/xampp/apache/bin/httpd.exe"], ["-v"], r"Apache/(\S+)"),
-        "Nginx": command_version(["nginx", "C:/nginx*/nginx.exe"], ["-v"], r"nginx/(\S+)"),
+        "Apache": command_version(APACHE_COMMANDS, ["-v"], r"Apache/(\S+)"),
+        "Nginx": command_version(NGINX_COMMANDS, ["-v"], r"nginx/(\S+)"),
         "PHP": command_version(["php", "C:/php*/php.exe", "C:/Program Files/PHP*/php.exe", "C:/xampp/php/php.exe"], ["-v"], r"PHP (\d\S*)"),
         "MySQL": command_version(["mysqld", "C:/Program Files/MySQL/MySQL Server */bin/mysqld.exe"], ["--version"], r"Ver (\d+\.\d+\.\d+)\b(?!-MariaDB)"),
         "MariaDB": command_version(["mariadbd", "mysqld", "C:/Program Files/MariaDB */bin/mariadbd.exe", "C:/Program Files/MariaDB */bin/mysqld.exe", "C:/xampp/mysql/bin/mysqld.exe"], ["--version"], r"(\d+\.\d+\.\d+)-MariaDB"),
         "OpenSSL": command_version(["openssl", "C:/Program Files/OpenSSL*/bin/openssl.exe"], ["version"], r"OpenSSL (\S+)"),
+        "Certbot": command_version(["certbot", "C:/Program Files/Certbot/bin/certbot.exe"], ["--version"], r"certbot (\S+)"),
+        "CURL": command_version(["curl", "C:/Windows/System32/curl.exe"], ["--version"], r"curl (\S+)"),
         "SSH": command_version(["sshd", "ssh", "C:/Windows/System32/OpenSSH/sshd.exe", "C:/Program Files/OpenSSH*/sshd.exe"], ["-V"], r"OpenSSH_(?:for_Windows_)?([^\s,]+)"),
-        "Java": command_version(["java", "C:/Program Files/Java/*/bin/java.exe", "C:/Program Files/Eclipse Adoptium/*/bin/java.exe"], ["-version"], r'version "([^"]+)"'),
+        "Java": command_version(java, ["-version"], r'version "([^"]+)"'),
+        "OpenJDK": command_version(java, ["-version"], r'openjdk version "([^"]+)"'),
         "Python": platform.python_version(),
+        "Perl": command_version(["perl", "C:/Strawberry/perl/bin/perl.exe"], ["-v"], r"\(v(\d+\.\d+\.\d+)\)"),
         "Tomcat": tomcat_version(["C:/Program Files/Apache Software Foundation/Tomcat*/lib/catalina.jar", "C:/tomcat*/lib/catalina.jar", "C:/xampp/tomcat/lib/catalina.jar"]),
         "Rust": command_version(["rustc"], ["--version"], r"rustc (\S+)"),
         "Node": command_version(["node", "C:/Program Files/nodejs/node.exe"], ["--version"], r"v(\d\S*)"),
@@ -629,7 +946,8 @@ const ServerStatusScript = (props: ServerStatusScriptProps) => {
     </div>}
 
     <FoldableCard title={T.translate('Step 2: Python script')} forceOpen={apiKey != ''}>
-      <div>{T.translate('The script needs only Python 3. It reports the overall status Warning or Critical when CPU, memory or disk usage reaches the thresholds set at its beginning. It also sends versions of installed applications (Apache, Nginx, PHP, MySQL, MariaDB, OpenSSL, SSH, Java, Python, Tomcat, Rust, Node, Docker). When a version changes, a new record is added to the application stack and the previous one becomes history.')}</div>
+      <div>{T.translate('The script needs only Python 3. Besides CPU, memory and disk usage, it sends the operating system and its version, listening TCP ports, the number of established TCP connections, on Debian and Ubuntu the time of the last apt update and upgrade and the number of upgradable packages and, if Apache or Nginx is installed, whether SSL is enabled and the validity of the SSL certificates of its websites. It reports the overall status Warning or Critical when CPU, memory or disk usage or the days until a certificate expires reach the thresholds set at its beginning, and Warning when a certificate is not valid.')}</div>
+      <div>{T.translate('It also sends versions of installed applications (Linux kernel, Apache, Nginx, PHP, MySQL, MariaDB, OpenSSL, Certbot, CURL, SSH, Java, OpenJDK, Python, Perl, Tomcat, Rust, Node, Docker). When a version changes, a new record is added to the application stack and the previous one becomes history.')}</div>
       {apiKey ? null : <div className='alert alert-warning'>{T.translate('Replace PASTE-THE-API-KEY-HERE with the API key.')}</div>}
       <CopyableCode code={platform == 'windows'
         ? windowsScript(props.serverUid, props.serverName, apiKey)
@@ -654,7 +972,7 @@ const ServerStatusScript = (props: ServerStatusScriptProps) => {
         <tbody>
           <tr><td className='font-mono'>serverUid</td><td>{T.translate('UID of this server: {{ uid }}. Required.').replace('{{ uid }}', props.serverUid)}</td></tr>
           <tr><td className='font-mono'>overall</td><td>{T.translate('Overall status: 0 = Unknown, 1 = OK, 2 = Warning, 3 = Critical, 4 = Down. Default 0.')}</td></tr>
-          <tr><td className='font-mono'>status</td><td>{T.translate('Status details: key-value pairs with simple values (numbers or texts), at most 50. Shown in the tab Health history.')}</td></tr>
+          <tr><td className='font-mono'>status</td><td>{T.translate('Status details: key-value pairs with simple values (numbers or texts of at most 1000 characters), at most 50. Shown in the tab Health history.')}</td></tr>
           <tr><td className='font-mono'>applicationStack</td><td>{T.translate('Names and versions of installed applications, at most 50. When a version differs from the current record of the application, a new record is added to the application stack and the previous one becomes history.')}</td></tr>
           <tr><td className='font-mono'>note</td><td>{T.translate('Optional note of the health status.')}</td></tr>
         </tbody>
