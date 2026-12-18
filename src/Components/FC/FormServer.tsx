@@ -59,6 +59,7 @@ const TabDefault = (props: FormServerProps) => {
             }}
           ></InputTags>
         </Input>
+        <Input field='uid' customInputProps={{readonly: true}} />
         <Input field='id_customer' />
         <Input field='name' />
         <Input field='description' />
@@ -252,8 +253,8 @@ const FormServer = (props: FormServerProps) => {
       calendar: {title: T.translate('Calendar'), content: () => <TabCalendar {...props} />},
       stack: {title: T.translate('Application stack'), content: () => <TabStack {...props} />},
       health: {title: T.translate('Health history'), content: () => <TabHealth {...props} />},
-      serverStatusScript: {title: T.translate('Server status script'), content: () => <TabServerStatusScript {...props} />},
       reports: {title: T.translate('Reported activities'), content: () => <TabReportedActivities {...props} />},
+      serverStatusScript: {title: T.translate('Server status script'), content: () => <TabServerStatusScript {...props} />},
     }}
     {...props}
   ></Form>;

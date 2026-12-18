@@ -426,7 +426,7 @@ const FoldableCard = (props: { title: string, forceOpen?: boolean, children: any
 
   return <div className='card'>
     <div
-      className='card-header cursor-pointer select-none flex gap-2 items-center'
+      className='card-header cursor-pointer select-none flex gap-2 items-center justify-start'
       role='button'
       aria-expanded={open}
       onClick={() => setOpen(!open)}
