@@ -54,6 +54,7 @@ class Server extends \Hubleto\Erp\Model
   public function describeColumns(): array
   {
     return array_merge(parent::describeColumns(), [
+      'uid' => (new Varchar($this, $this->translate('UID')))->setReadonly()->setDefaultHidden()->setHint($this->translate('Unique identifier of the server, generated when the server is created. Used e.g. by the server status script.')),
       'name' => (new Varchar($this, $this->translate('Name')))->setRequired()->setDefaultVisible(),
       'description' => (new Text($this, $this->translate('Description'))),
       'connection_details' => (new Text($this, $this->translate('Connection details')))->setHint($this->translate('How to connect (host, port, user, VPN, jump host). Never store passwords here.')),
@@ -212,7 +213,7 @@ class Server extends \Hubleto\Erp\Model
   }
 
   /**
-   * Applies the default workflow and the default report template.
+   * Applies the default workflow and the default report template. The uid is generated in onAfterCreate().
    *
    * @param array $record
    *
@@ -222,6 +223,7 @@ class Server extends \Hubleto\Erp\Model
   public function onBeforeCreate(array $record): array
   {
     $record = parent::onBeforeCreate($record);
+    unset($record['uid']);
 
     /** @var DefaultData $defaultData */
     $defaultData = $this->getService(DefaultData::class);
@@ -240,7 +242,25 @@ class Server extends \Hubleto\Erp\Model
   }
 
   /**
-   * Closes the server when it is moved to the step tagged as decommissioned.
+   * Generates the unique identifier of the server (column uid).
+   *
+   * @param array $savedRecord
+   *
+   * @return array
+   *
+   */
+  public function onAfterCreate(array $savedRecord): array
+  {
+    $savedRecord = parent::onAfterCreate($savedRecord);
+
+    $savedRecord['uid'] = Helper::generateUuidV4();
+    $this->record->where('id', (int) $savedRecord['id'])->update(['uid' => $savedRecord['uid']]);
+
+    return $savedRecord;
+  }
+
+  /**
+   * Closes the server when it is moved to the step tagged as decommissioned. The uid can not be changed.
    *
    * @param array $record
    *
@@ -250,6 +270,7 @@ class Server extends \Hubleto\Erp\Model
   public function onBeforeUpdate(array $record): array
   {
     $record = parent::onBeforeUpdate($record);
+    unset($record['uid']);
 
     $idStep = (int) ($record['id_workflow_step'] ?? 0);
     if ($idStep > 0) {

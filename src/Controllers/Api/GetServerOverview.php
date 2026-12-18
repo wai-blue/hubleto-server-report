@@ -90,22 +90,22 @@ class GetServerOverview extends \Hubleto\Erp\Controllers\ApiController
         ->get()?->toArray() ?? [];
 
       $today = date('Y-m-d');
-      $upcoming = [];
-      $overdue = 0;
+      $plannedActivities = [];
+      $overdueActivities = 0;
       foreach ($activities as $activity) {
         $next = $planner->nextOccurrence($activity, $today);
         if ($next !== null) {
-          $upcoming[] = [
+          $plannedActivities[] = [
             'id' => (int) $activity['id'],
             'subject' => (string) $activity['subject'],
             'date' => $next,
             'time' => substr((string) ($activity['time_start'] ?? ''), 0, 5),
           ];
         } elseif (empty($activity['recurrence']) && (string) $activity['date_start'] < $today) {
-          $overdue++;
+          $overdueActivities++;
         }
       }
-      usort($upcoming, fn($a, $b) => strcmp($a['date'] . ' ' . $a['time'], $b['date'] . ' ' . $b['time']));
+      usort($plannedActivities, fn($a, $b) => strcmp($a['date'] . ' ' . $a['time'], $b['date'] . ' ' . $b['time']));
 
       // reports
       /** @var ActivityReport $mReport */
@@ -159,8 +159,8 @@ class GetServerOverview extends \Hubleto\Erp\Controllers\ApiController
         'metrics' => $health->numericMetrics($status),
         'history' => $history,
         'stack' => $stack,
-        'upcoming' => array_slice($upcoming, 0, 5),
-        'overdue' => $overdue,
+        'plannedActivities' => array_slice($plannedActivities, 0, 5),
+        'overdueActivities' => $overdueActivities,
         'recent_reports' => $recentReports,
         'counts' => ['reports_period' => $reportsInPeriod, 'period_days' => $periodDays, 'stale_days' => $staleDays],
       ];

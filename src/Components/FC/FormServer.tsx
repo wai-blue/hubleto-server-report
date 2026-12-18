@@ -1,7 +1,7 @@
 import React from 'react';
 import Translator from '@hubleto/react-ui/core/Translator';
 import request from '@hubleto/react-ui/core/Request';
-import { type FormMeta, type FormProps } from '@hubleto/react-ui/components/fc/FormInterfaces';
+import { type FormProps } from '@hubleto/react-ui/components/fc/FormInterfaces';
 import Form, { FormMetaContext } from '@hubleto/react-ui/components/fc/Form';
 import Input from '@hubleto/react-ui/components/fc/FormComponents/Input';
 import { useRecordField } from '@hubleto/react-ui/components/fc/FormRecordStore';
@@ -11,6 +11,7 @@ import FormServerActivity from './FormServerActivity';
 import ServerOverview from './ServerOverview';
 import TableStackItems from './TableStackItems';
 import TableHealthStatuses from './TableHealthStatuses';
+import ServerStatusScript from './ServerStatusScript';
 import TableActivityReports from './TableActivityReports';
 
 export interface FormServerProps extends FormProps {}
@@ -19,20 +20,13 @@ const componentName = 'FormServer'; // must be the same as the exported const
 const parentApp = 'Hubleto/App/External/WaiBlue/ServerReport';
 const T = new Translator(parentApp + '/Loader', 'Components/' + componentName);
 
-/** TabDefault: action bar, overview dashboard and all fields of the server */
+/** TabDefault */
 const TabDefault = (props: FormServerProps) => {
   const form = React.useContext(FormMetaContext);
   const pdf: string = useRecordField('pdf', '');
   const TAGS: Array<any> = useRecordField('TAGS', []);
-  const STACK: Array<any> = useRecordField('STACK', []);
 
   const [generating, setGenerating] = React.useState<boolean>(false);
-
-  const changeStackItem = (key: number, values: any) => {
-    let newStack = [...STACK];
-    newStack[key] = {...newStack[key], ...values};
-    form.changeRecord({STACK: newStack});
-  };
 
   const generateReport = () => {
     setGenerating(true);
@@ -44,26 +38,6 @@ const TabDefault = (props: FormServerProps) => {
   };
 
   return <>
-    {form.id > 0 ? <div className='flex gap-2 flex-wrap mb-2'>
-      <button className='btn btn-small btn-transparent' disabled={generating} onClick={generateReport}>
-        <span className='icon'><i className='fas fa-file-pdf'></i></span>
-        <span className='text'>{generating ? T.translate('Generating...') : T.translate('Generate server report (PDF)')}</span>
-      </button>
-      {pdf ? <a
-        className='btn btn-small btn-transparent'
-        target='_blank'
-        href={globalThis.hubleto.config.uploadUrl + '/' + pdf}
-      >
-        <span className='icon'><i className='fas fa-download'></i></span>
-        <span className='text'>{T.translate('Open the latest report')}</span>
-      </a> : null}
-    </div> : null}
-
-    {form.id > 0
-      ? <ServerOverview idServer={form.id} />
-      : <div className='alert alert-info mb-2'>{T.translate('The overview of the server is shown after the server is saved.')}</div>
-    }
-
     <div className='flex-dyn gap-2 mt-2'>
       <div className='flex-1'>
         <Input>
@@ -85,40 +59,83 @@ const TabDefault = (props: FormServerProps) => {
             }}
           ></InputTags>
         </Input>
+        <Input field='id_customer' />
         <Input field='name' />
         <Input field='description' />
         <Input field='connection_details' />
-        <Input field='doc_url_1' />
-        <Input field='doc_url_2' />
-        <Input field='doc_url_3' />
-        <Input field='id_customer' />
-        <Input field='id_workflow_step' />
         <Input field='note' />
       </div>
       <div className='flex-1'>
+        {form.id > 0 ? <div className='flex gap-2 flex-wrap mb-2'>
+          <button className='btn btn-small btn-transparent' disabled={generating} onClick={generateReport}>
+            <span className='icon'><i className='fas fa-file-pdf'></i></span>
+            <span className='text'>{generating ? T.translate('Generating...') : T.translate('Generate server report (PDF)')}</span>
+          </button>
+          {pdf ? <a
+            className='btn btn-small btn-transparent'
+            target='_blank'
+            href={globalThis.hubleto.config.uploadUrl + '/' + pdf}
+          >
+            <span className='icon'><i className='fas fa-download'></i></span>
+            <span className='text'>{T.translate('Open the latest report')}</span>
+          </a> : null}
+        </div> : null}
 
+        {form.id > 0
+          ? <ServerOverview idServer={form.id} />
+          : <div className='alert alert-info mb-2'>{T.translate('The overview of the server is shown after the server is saved.')}</div>
+        }
+      </div>
+    </div>
+  </>;
+}
+
+/** TabDetails: location, documentation and the current application stack, edited inline (the same principle as todos in FormTask) */
+const TabDetails = (props: FormServerProps) => {
+  const form = React.useContext(FormMetaContext);
+  const STACK: Array<any> = useRecordField('STACK', []);
+
+  const changeStackItem = (key: number, values: any) => {
+    let newStack = [...STACK];
+    newStack[key] = {...newStack[key], ...values};
+    form.changeRecord({STACK: newStack});
+  };
+
+  return <>
+    <div className='flex-dyn gap-2 mt-2'>
+      <div className='flex-1'>
+        <Input field='id_datacenter' />
+        <Input field='room' />
+        <Input field='rack' />
+        <Input field='rack_position' />
+        <Input field='id_provider' />
+        <Input field='doc_url_1' />
+        <Input field='doc_url_2' />
+        <Input field='doc_url_3' />
+      </div>
+      <div className='flex-1'>
         <div className='card card-info'>
           <div className='card-header'>{T.translate('Current application stack')}</div>
           <div className='card-body btn-list'>
             {STACK.map((item: any, key: number) => {
               return <div className={'btn-list-item flex gap-2 items-start' + (item._toBeDeleted_ ? ' bg-red-100' : '')} key={key}>
-                <div className='w-full flex flex-col gap-2'>
+                <div className='w-full flex flex-col gap-2 mb-2'>
                   <div className='flex gap-2'>
                     <input
-                      className='w-full bg-yellow-50 dark:bg-slate-600'
+                      className='w-full dark:bg-slate-600'
                       value={item.name ?? ''}
                       placeholder={T.translate('Application')}
                       onChange={(e) => changeStackItem(key, {name: e.currentTarget.value})}
                     />
                     <input
-                      className='w-40 bg-yellow-50 dark:bg-slate-600'
+                      className='w-20 dark:bg-slate-600'
                       value={item.version ?? ''}
                       placeholder={T.translate('Version')}
                       onChange={(e) => changeStackItem(key, {version: e.currentTarget.value})}
                     />
                   </div>
                   <textarea
-                    className='w-full field-sizing-content bg-yellow-50 dark:bg-slate-600'
+                    className='w-full field-sizing-content dark:bg-slate-600'
                     value={item.note ?? ''}
                     placeholder={T.translate('Note')}
                     onChange={(e) => changeStackItem(key, {note: e.currentTarget.value})}
@@ -152,20 +169,12 @@ const TabDefault = (props: FormServerProps) => {
             </button>
           </div>
         </div>
-
-
-        <h4 className='font-bold mb-1'>{T.translate('Location and hardware provider')}</h4>
-        <Input field='id_datacenter' />
-        <Input field='room' />
-        <Input field='rack' />
-        <Input field='rack_position' />
-        <Input field='id_provider' />
       </div>
     </div>
   </>;
 }
 
-/** TabStack: current applications are edited inline (the same principle as todos in FormTask), history is in the table */
+/** TabStack: all records of the application stack, including history */
 const TabStack = (props: FormServerProps) => {
   const form = React.useContext(FormMetaContext);
 
@@ -193,6 +202,15 @@ const TabHealth = (props: FormServerProps) => {
     uid={props.uid + '_table_server_health_status'}
     idServer={form.id}
   />;
+}
+
+/** TabServerStatusScript: script sending the health status and the application stack of the server via the API, with a guide */
+const TabServerStatusScript = (props: FormServerProps) => {
+  const form = React.useContext(FormMetaContext);
+  const name: string = useRecordField('name', '');
+  const serverUid: string = useRecordField('uid', '');
+  if (form.id <= 0) return <div className='alert alert-info'>{T.translate('Create the server first')}</div>;
+  return <ServerStatusScript uid={props.uid + '_server_status_script'} serverUid={serverUid} serverName={name} />;
 }
 
 /** TabCalendar: the same principle as in FormDeal */
@@ -230,9 +248,11 @@ const FormServer = (props: FormServerProps) => {
     title={{fields: ['name'], sub: T.translate('Server')}}
     tabs={{
       default: {title: <b>{T.translate('Server')}</b>, content: () => <TabDefault {...props} />},
+      details: {title: T.translate('Details'), content: () => <TabDetails {...props} />},
       calendar: {title: T.translate('Calendar'), content: () => <TabCalendar {...props} />},
       stack: {title: T.translate('Application stack'), content: () => <TabStack {...props} />},
       health: {title: T.translate('Health history'), content: () => <TabHealth {...props} />},
+      serverStatusScript: {title: T.translate('Server status script'), content: () => <TabServerStatusScript {...props} />},
       reports: {title: T.translate('Reported activities'), content: () => <TabReportedActivities {...props} />},
     }}
     {...props}
