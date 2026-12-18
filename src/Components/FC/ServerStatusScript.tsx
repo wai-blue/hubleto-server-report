@@ -798,6 +798,7 @@ const CreateApiKeyModal = (props: { uid: string, serverName: string, onClose: ()
       {
         idKey: 0,
         values: {
+          name: T.translate('Server status: {{ server }}').replace('{{ server }}', props.serverName),
           is_enabled: 1,
           valid_until: dateTimeInDays(365),
           id_on_behalf_of_user: idUser,

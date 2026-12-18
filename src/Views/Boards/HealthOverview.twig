@@ -5,7 +5,7 @@
 
   <div class="flex gap-3 flex-wrap mb-3">
     {% for item in viewParams.summary %}
-      <div style="border-left: 6px solid {{ item.color }}; padding: 2px 12px; min-width: 80px;">
+      <div class="flex gap-2 items-center" style="border-left: 6px solid {{ item.color }}; padding: 2px 12px; min-width: 80px;">
         <div class="text-2xl font-bold {{ item.count > 0 ? "" : "text-gray-300" }}">{{ item.count }}</div>
         <div class="text-sm">{{ item.label }}</div>
       </div>
