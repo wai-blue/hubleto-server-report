@@ -79,7 +79,7 @@ class Desktop extends \Hubleto\Erp\Core
   {
     /** @var Counter $counter */
     $counter = $this->getService(Counter::class);
-    return $counter->criticalServers() + $counter->overdueActivities();
+    return $counter->criticalServers() + $counter->staleServers() + $counter->overdueActivities();
   }
 
   /**
